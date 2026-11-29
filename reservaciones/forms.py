@@ -10,7 +10,7 @@ from .imagenes import comprimir_comprobante
 class ReservacionForm(forms.ModelForm):
     class Meta:
         model = Reservacion
-        fields = ['viaje', 'habitacion', 'camas_extra', 'estado', 'precio_personalizado', 'notas']
+        fields = ['viaje', 'habitacion', 'camas_extra', 'costo_cama_extra', 'estado', 'precio_personalizado', 'notas']
         widgets = {
             'notas': forms.Textarea(attrs={'rows': 3}),
         }
@@ -46,6 +46,12 @@ class ReservacionForm(forms.ModelForm):
         # si el viaje todavía no tiene habitaciones asignadas.
         from viajes.models import Viaje
         self._viaje = Viaje.objects.filter(pk=self._viaje_id).first() if self._viaje_id else None
+        # Costo por cama: se propone el del viaje (en reservaciones nuevas o sin costo propio)
+        if self._viaje and self.instance.costo_cama_extra is None and not self.is_bound:
+            self.initial['costo_cama_extra'] = self._viaje.costo_cama_extra
+        self.fields['costo_cama_extra'].label = 'Costo por cama'
+        self.fields['costo_cama_extra'].help_text = ''
+        self.fields['camas_extra'].help_text = ''
         if self._viaje and not self._viaje.es_viaje_dia:
             self.fields['habitacion'].empty_label = '— Elige una habitación —'
             if not self.fields['habitacion'].queryset.exists():
@@ -65,6 +71,7 @@ class ReservacionForm(forms.ModelForm):
             ),
             'habitacion',
             'camas_extra',
+            'costo_cama_extra',
             'precio_personalizado',
             'notas',
         )
@@ -76,10 +83,14 @@ class ReservacionForm(forms.ModelForm):
         camas = cleaned_data.get('camas_extra') or 0
         cleaned_data['camas_extra'] = camas
         if camas:
-            if not habitacion or not habitacion.tipo.permite_cama_extra:
-                self.add_error('camas_extra', 'Este tipo de habitación no permite cama extra. Actívalo en Tipos de habitación si se puede pedir.')
-            elif viaje and viaje.costo_cama_extra is None:
-                self.add_error('camas_extra', 'Este viaje no tiene costo por cama extra. Captúralo en Editar viaje.')
+            if not habitacion:
+                self.add_error('camas_extra', 'La cama extra va en una habitación: elige la habitación.')
+            costo = cleaned_data.get('costo_cama_extra')
+            if costo is None and viaje:
+                costo = viaje.costo_cama_extra
+            if costo is None:
+                self.add_error('costo_cama_extra', 'Escribe cuánto cuesta cada cama extra.')
+            cleaned_data['costo_cama_extra'] = costo
         if viaje and not viaje.es_viaje_dia and not habitacion:
             self.add_error('habitacion',
                 'Este viaje dura más de un día: elige la habitación donde se hospedarán.')
@@ -96,6 +107,16 @@ class ReservacionForm(forms.ModelForm):
                     f'La habitación {habitacion.numero} ya está llena '
                     f'({ocupados}/{habitacion.tipo.capacidad} lugar(es) ocupados).')
         return cleaned_data
+
+    def save(self, commit=True):
+        reservacion = super().save(commit=commit)
+        # El primer costo por cama que se escribe queda guardado en el viaje
+        viaje = reservacion.viaje
+        if (commit and reservacion.camas_extra and reservacion.costo_cama_extra is not None
+                and viaje.costo_cama_extra is None):
+            viaje.costo_cama_extra = reservacion.costo_cama_extra
+            viaje.save(update_fields=['costo_cama_extra'])
+        return reservacion
 
 
 class AgregarClienteForm(forms.Form):

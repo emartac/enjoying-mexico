@@ -208,10 +208,7 @@ class ClientesReservacionMixin:
         # Precio por tipo de habitación; si el tipo no tiene, el precio antiguo de la habitación
         por_tipo = {p.tipo_habitacion_id: p for p in viaje.precios.all()}
         habitaciones = {}
-        con_cama_extra = []
-        for vh in ViajeHabitacion.objects.filter(viaje=viaje).select_related('habitacion__tipo'):
-            if vh.habitacion.tipo.permite_cama_extra:
-                con_cama_extra.append(str(vh.habitacion_id))
+        for vh in ViajeHabitacion.objects.filter(viaje=viaje).select_related('habitacion'):
             p = por_tipo.get(vh.habitacion.tipo_id)
             if p:
                 habitaciones[str(vh.habitacion_id)] = [num(p.precio_por_persona), num(p.precio_frecuente)]
@@ -220,7 +217,6 @@ class ClientesReservacionMixin:
         return {
             'viaje': [num(viaje.precio_por_persona or 0), num(viaje.precio_frecuente)],
             'habitaciones': habitaciones,
-            'cama_extra': {'costo': num(viaje.costo_cama_extra), 'habitaciones': con_cama_extra},
         }
 
     def get_context_data(self, **kwargs):
@@ -368,7 +364,6 @@ def opciones_viaje(request):
         p = precios.get(h.tipo_id)
         habitaciones.append({
             'id': h.pk, 'etiqueta': str(h), 'libres': libres,
-            'permite_cama_extra': h.tipo.permite_cama_extra,
             'tarifa': tarifa(p.precio_por_persona, p.precio_frecuente) if p else None,
         })
     return JsonResponse({

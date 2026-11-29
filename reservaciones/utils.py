@@ -27,10 +27,10 @@ class PDFReservacion(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_font('Helvetica', 'B', 16)
         self.set_xy(80, 8)
-        self.cell(115, 8, 'Confirmacion de Reservacion', align='R')
+        self.cell(115, 8, 'Confirmación de Reservación', align='R')
         self.set_font('Helvetica', '', 10)
         self.set_xy(80, 18)
-        self.cell(115, 6, f'Codigo: {self.reservacion.codigo}  |  {self.reservacion.get_estado_display()}', align='R')
+        self.cell(115, 6, f'Código: {self.reservacion.codigo}  |  {self.reservacion.get_estado_display()}', align='R')
         self.set_text_color(0, 0, 0)
         self.set_y(40)
 
@@ -39,7 +39,7 @@ class PDFReservacion(FPDF):
         self.set_font('Helvetica', 'I', 8)
         self.set_text_color(128, 128, 128)
         from datetime import datetime
-        self.cell(0, 5, f'Generado el {datetime.now().strftime("%d/%m/%Y %H:%M")}  |  Enjoying Mexico', align='C')
+        self.cell(0, 5, f'Generado el {datetime.now().strftime("%d/%m/%Y %H:%M")}  |  Enjoying México', align='C')
 
     def seccion(self, titulo):
         self.set_font('Helvetica', 'B', 11)
@@ -82,7 +82,7 @@ def generar_pdf_reservacion(request, reservacion):
     pdf.add_page()
 
     # Viaje
-    pdf.seccion('Informacion del Viaje')
+    pdf.seccion('Información del Viaje')
     pdf.fila_dato('Destino', reservacion.viaje.destino)
     pdf.fila_dato('Fecha salida', reservacion.viaje.fecha_salida.strftime('%d/%m/%Y'))
     pdf.fila_dato('Fecha regreso', reservacion.viaje.fecha_regreso.strftime('%d/%m/%Y'))
@@ -94,10 +94,10 @@ def generar_pdf_reservacion(request, reservacion):
     pdf.seccion('Alojamiento')
     if reservacion.habitacion:
         pdf.fila_dato('Hotel', reservacion.habitacion.nombre_hotel)
-        pdf.fila_dato('Habitacion', f'{reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}')
+        pdf.fila_dato('Habitación', f'{reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}')
         pdf.fila_dato('Capacidad', f'{reservacion.habitacion.tipo.capacidad} persona(s)')
     else:
-        pdf.fila_dato('Alojamiento', 'Viaje de un dia (sin hospedaje)')
+        pdf.fila_dato('Alojamiento', 'Viaje de un día (sin hospedaje)')
     pdf.fila_dato('Fecha salida', reservacion.fecha_checkin.strftime('%d/%m/%Y'))
     pdf.fila_dato('Fecha regreso', reservacion.fecha_checkout.strftime('%d/%m/%Y'))
     pdf.ln(4)
@@ -115,7 +115,7 @@ def generar_pdf_reservacion(request, reservacion):
         ], anchos)
     camas, costo_cama = reservacion.precio_cama_extra()
     if camas and not personalizado:
-        pdf.tabla_fila(['', f'Cama extra ({camas} x ${costo_cama:,.2f})', '', f'${camas * costo_cama:,.2f}'], anchos)
+        pdf.tabla_fila(['', f'Cama extra ({camas} × ${costo_cama:,.2f})', '', f'${camas * costo_cama:,.2f}'], anchos)
     if personalizado:
         pdf.tabla_fila(['', 'Precio personalizado', '', f'${reservacion.precio_personalizado:,.2f}'], anchos)
 
@@ -373,7 +373,7 @@ class PDFPaseAbordaje(FPDF):
         if res.habitacion:
             hab = res.habitacion
             camas = f'{hab.num_camas} cama' + ('s' if hab.num_camas != 1 else '')
-            if res.camas_extra and hab.tipo.permite_cama_extra:
+            if res.camas_extra:
                 camas += f' + {res.camas_extra} extra'
             alojamiento = f'{hab.tipo.nombre} con {camas}\n{hab.nombre_hotel}'.upper()
         else:
@@ -465,7 +465,7 @@ def enviar_pases_abordaje(request, reservacion):
                 f'<strong>Tipo:</strong> {reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}<br>'
                 f'<strong>Camas:</strong> {reservacion.habitacion.num_camas}'
                 + (f' + {reservacion.camas_extra} extra'
-                   if reservacion.camas_extra and reservacion.habitacion.tipo.permite_cama_extra else '')
+                   if reservacion.camas_extra else '')
                 + '</p>'
             )
         else:

@@ -7,7 +7,7 @@ from .models import TipoHabitacion, Habitacion
 class TipoHabitacionForm(forms.ModelForm):
     class Meta:
         model = TipoHabitacion
-        fields = ['nombre', 'capacidad', 'descripcion', 'permite_cama_extra']
+        fields = ['nombre', 'capacidad', 'descripcion']
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }
@@ -21,7 +21,6 @@ class TipoHabitacionForm(forms.ModelForm):
                 Column('capacidad', css_class='col-md-4'),
             ),
             'descripcion',
-            'permite_cama_extra',
             ButtonHolder(Submit('submit', 'Guardar tipo', css_class='btn btn-primary')),
         )
 

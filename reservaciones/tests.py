@@ -82,7 +82,7 @@ class DesgloseYCamaExtraTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('admin', password='x')
         self.client.force_login(self.user)
-        self.sencilla = TipoHabitacion.objects.create(nombre='Sencilla', capacidad=1, permite_cama_extra=True)
+        self.sencilla = TipoHabitacion.objects.create(nombre='Sencilla', capacidad=1)
         self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2)
         self.viaje = crear_viaje(D(2027, 3, 1), D(2027, 3, 3), nombre='Oaxaca',
                                  costo_cama_extra=Decimal('500'))
@@ -121,8 +121,6 @@ class DesgloseYCamaExtraTests(TestCase):
 
     def test_pase_de_abordar_menciona_la_cama_extra(self):
         # Ana y Ale en una Doble de una cama piden una cama extra
-        self.doble.permite_cama_extra = True
-        self.doble.save()
         res = reservar(self.viaje, self.ana, self.beto, habitacion=self.h_doble, camas_extra=1)
         self.assertEqual(res.total, Decimal('4200') + Decimal('4500') + Decimal('500'))
         self.client.post(reverse('reservaciones:enviar_pases', args=[res.pk]))
@@ -130,22 +128,46 @@ class DesgloseYCamaExtraTests(TestCase):
         self.assertIn('<strong>Camas:</strong> 1 + 1 extra', mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
 
-    def test_cama_extra_solo_en_habitaciones_que_la_permiten(self):
-        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_doble.pk,
-                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
-        self.assertFalse(form.is_valid())
-        self.assertIn('camas_extra', form.errors)
-        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_sencilla.pk,
-                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
-        self.assertTrue(form.is_valid(), form.errors)
+    def _form(self, **datos):
+        base = {'viaje': self.viaje.pk, 'habitacion': self.h_doble.pk, 'estado': 'pendiente'}
+        return ReservacionForm({**base, **datos}, viaje_id=self.viaje.pk)
 
-    def test_cama_extra_requiere_costo_en_el_viaje(self):
+    def _guardar(self, form):
+        self.assertTrue(form.is_valid(), form.errors)
+        form.instance.fecha_checkin = self.viaje.fecha_salida  # lo pone la vista al guardar
+        form.instance.fecha_checkout = self.viaje.fecha_regreso
+        return form.save()
+
+    def test_cama_extra_en_cualquier_habitacion_con_el_costo_del_viaje(self):
+        form = ReservacionForm(viaje_id=self.viaje.pk)
+        self.assertEqual(form.initial['costo_cama_extra'], Decimal('500'))  # se propone el del viaje
+        form = self._form(camas_extra=1)  # costo vacío: toma el del viaje
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['costo_cama_extra'], Decimal('500'))
+
+    def test_cama_extra_requiere_habitacion(self):
+        dia = crear_viaje(D(2027, 5, 1), D(2027, 5, 1), nombre='Atlixco', precio_por_persona=900)
+        form = ReservacionForm({'viaje': dia.pk, 'camas_extra': 1, 'costo_cama_extra': 300,
+                                'estado': 'pendiente'}, viaje_id=dia.pk)
+        self.assertFalse(form.is_valid())
+        self.assertIn('elige la habitación', str(form.errors['camas_extra']))
+
+    def test_primer_costo_se_guarda_en_el_viaje(self):
         self.viaje.costo_cama_extra = None
         self.viaje.save()
-        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_sencilla.pk,
-                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
-        self.assertFalse(form.is_valid())
-        self.assertIn('Editar viaje', str(form.errors['camas_extra']))
+        self.assertFalse(self._form(camas_extra=1).is_valid())  # sin costo en ningún lado
+        form = self._form(camas_extra=1, costo_cama_extra='450')
+        res = self._guardar(form)
+        self.viaje.refresh_from_db()
+        self.assertEqual(self.viaje.costo_cama_extra, Decimal('450'))
+        self.assertEqual(res.precio_cama_extra(), (1, Decimal('450')))
+
+    def test_cambiar_costo_del_viaje_no_altera_reservaciones_hechas(self):
+        res = self._guardar(self._form(camas_extra=1))
+        self.viaje.costo_cama_extra = Decimal('800')
+        self.viaje.save()
+        res.refresh_from_db()
+        self.assertEqual(res.precio_cama_extra(), (1, Decimal('500')))
 
     def test_pantalla_pdf_y_correo_muestran_cada_pasajero(self):
         res = reservar(self.viaje, self.ana, self.beto, habitacion=self.h_doble)
@@ -167,7 +189,7 @@ class ReservarDesdeClienteTests(TestCase):
     def setUp(self):
         self.client.force_login(User.objects.create_user('admin', password='x'))
         hoy = datetime.date.today()
-        self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2, permite_cama_extra=True)
+        self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2)
         self.viaje = crear_viaje(hoy + datetime.timedelta(days=6), hoy + datetime.timedelta(days=8),
                                  nombre='Zacatecas', costo_cama_extra=Decimal('500'))
         ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=self.doble,

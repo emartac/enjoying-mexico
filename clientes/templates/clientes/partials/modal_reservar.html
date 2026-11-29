@@ -33,10 +33,17 @@
               <select class="form-select" id="rc-habitacion" name="habitacion"></select>
               <div class="form-text" id="rc-aviso-habitacion"></div>
             </div>
-            <div class="mb-3" id="rc-caja-camas" style="display:none">
-              <label class="form-label small mb-1" for="rc-camas">Camas extra</label>
-              <input type="number" class="form-control" id="rc-camas" name="camas_extra" value="0" min="0" style="max-width:8rem">
-              <div class="form-text" id="rc-texto-cama"></div>
+            <div class="row g-2 mb-3" id="rc-caja-camas" style="display:none">
+              <div class="col-6">
+                <label class="form-label small mb-1" for="rc-camas">Camas extra</label>
+                <input type="number" class="form-control" id="rc-camas" name="camas_extra" value="0" min="0">
+              </div>
+              <div class="col-6">
+                <label class="form-label small mb-1" for="rc-costo-cama">Costo por cama</label>
+                <div class="input-group"><span class="input-group-text">$</span>
+                  <input type="number" class="form-control" id="rc-costo-cama" name="costo_cama_extra" step="0.01" min="0"></div>
+              </div>
+              <div class="col-12 form-text mt-0" id="rc-texto-cama"></div>
             </div>
             <div class="mb-3">
               <label class="form-label small mb-1" for="rc-estado">Estado</label>
@@ -82,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const avisoHab = document.getElementById('rc-aviso-habitacion');
   const cajaCamas = document.getElementById('rc-caja-camas');
   const inpCamas = document.getElementById('rc-camas');
+  const inpCosto = document.getElementById('rc-costo-cama');
   const errDiv = document.getElementById('rc-errores');
   const detalle = document.getElementById('rc-detalle');
   const dinero = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -98,16 +106,13 @@ document.addEventListener('DOMContentLoaded', function () {
       hab = datos.habitaciones.find(h => String(h.id) === selHab.value) || null;
       t = hab ? hab.tarifa : null;
     }
-    const permiteCama = !!(hab && hab.permite_cama_extra);
-    cajaCamas.style.display = permiteCama ? '' : 'none';
-    if (!permiteCama) inpCamas.value = 0;
-    document.getElementById('rc-texto-cama').textContent = permiteCama
-      ? (datos.costo_cama_extra !== null ? 'Cada cama extra cuesta ' + dinero(datos.costo_cama_extra) + ' (por reservación).'
-                                         : 'Este viaje no tiene costo por cama extra.') : '';
+    // Cama extra: en cualquier habitación de un viaje de varios días
+    cajaCamas.style.display = datos.es_viaje_dia ? 'none' : '';
+    const costoCama = inpCosto.value.trim() !== '' ? parseFloat(inpCosto.value) : null;
     if (!t) { tarifaEl.textContent = datos.es_viaje_dia || hab ? 'Sin precio capturado' : 'Elige una habitación'; totalEl.textContent = '—'; return; }
-    const camas = permiteCama && datos.costo_cama_extra !== null ? (parseInt(inpCamas.value, 10) || 0) : 0;
+    const camas = hab && costoCama !== null ? (parseInt(inpCamas.value, 10) || 0) : 0;
     tarifaEl.textContent = 'Tarifa ' + t.tarifa.toLowerCase() + (camas ? ' + ' + camas + ' cama(s) extra' : '');
-    totalEl.textContent = dinero(t.precio + camas * (datos.costo_cama_extra || 0));
+    totalEl.textContent = dinero(t.precio + camas * costoCama);
   }
 
   selViaje.addEventListener('change', function () {
@@ -120,6 +125,10 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(d => {
         datos = d;
         detalle.style.display = '';
+        inpCamas.value = 0;
+        inpCosto.value = d.costo_cama_extra !== null ? d.costo_cama_extra : '';
+        document.getElementById('rc-texto-cama').textContent = d.costo_cama_extra !== null
+          ? 'Por reservación.' : 'Por reservación. Este viaje aún no tiene costo por cama: el que escribas se guarda para el viaje.';
         cajaHab.style.display = d.es_viaje_dia ? 'none' : '';
         selHab.innerHTML = '';
         if (!d.es_viaje_dia) {
@@ -136,6 +145,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   selHab.addEventListener('change', actualizarPrecio);
   inpCamas.addEventListener('input', actualizarPrecio);
+  inpCosto.addEventListener('input', actualizarPrecio);
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();

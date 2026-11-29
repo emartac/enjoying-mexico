@@ -6,9 +6,6 @@ class TipoHabitacion(models.Model):
     nombre = models.CharField('Nombre', max_length=50)
     capacidad = models.IntegerField('Capacidad máxima (personas)', validators=[MinValueValidator(1)])
     descripcion = models.TextField('Descripción', blank=True)
-    permite_cama_extra = models.BooleanField(
-        'Permite cama extra', default=False,
-        help_text='Márcalo si en este tipo se puede pedir cama extra con costo (por ejemplo, Doble de una cama o Triple de dos camas).')
 
     class Meta:
         verbose_name = 'Tipo de habitación'

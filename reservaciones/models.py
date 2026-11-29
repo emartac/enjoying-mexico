@@ -44,9 +44,13 @@ class Reservacion(models.Model):
         'Estado', max_length=20, choices=ESTADOS, default='pendiente',
         help_text='Pendiente: apartada, falta confirmar · Confirmada: lugar asegurado · '
                   'Cancelada: libera el lugar y no cuenta en cobros.')
+    costo_cama_extra = models.DecimalField(
+        'Costo por cama extra (MXN)', max_digits=10, decimal_places=2,
+        null=True, blank=True, validators=[MinValueValidator(0)],
+        help_text='Se llena con el costo del viaje; si el viaje no tiene, el que escribas aquí se guarda en el viaje.')
     camas_extra = models.PositiveSmallIntegerField(
         'Camas extra', default=0,
-        help_text='Solo en tipos de habitación que permiten cama extra. Cada una suma al total de la reservación el costo por cama extra del viaje.')
+        help_text='Cada cama extra suma su costo al total de la reservación.')
     precio_personalizado = models.DecimalField(
         'Precio personalizado (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],
@@ -127,11 +131,13 @@ class Reservacion(models.Model):
         return filas
 
     def precio_cama_extra(self):
-        """(cantidad, costo unitario) de camas extra que se cobran, o (0, 0)."""
+        """(cantidad, costo unitario) de camas extra que se cobran, o (0, 0).
+
+        Usa el costo guardado en la reservación; las antiguas sin costo propio
+        toman el del viaje."""
         from decimal import Decimal
-        costo = self.viaje.costo_cama_extra
-        if (self.camas_extra and costo is not None and self.habitacion_id
-                and self.habitacion.tipo.permite_cama_extra):
+        costo = self.costo_cama_extra if self.costo_cama_extra is not None else self.viaje.costo_cama_extra
+        if self.camas_extra and costo is not None and self.habitacion_id:
             return self.camas_extra, costo
         return 0, Decimal(0)
 

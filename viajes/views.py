@@ -347,8 +347,7 @@ def viaje_habitacion_agregar_ajax(request, pk):
     num = lambda d: float(d) if d is not None else None
     return JsonResponse({
         'ok': True,
-        'habitacion': {'id': hab.pk, 'etiqueta': str(hab), 'tipo_id': tipo.pk,
-                       'permite_cama_extra': tipo.permite_cama_extra},
+        'habitacion': {'id': hab.pk, 'etiqueta': str(hab), 'tipo_id': tipo.pk},
         'precio': ([num(precio_existente.precio_por_persona), num(precio_existente.precio_frecuente)]
                    if precio_existente else None),
     })
