@@ -155,7 +155,7 @@
     desglose.textContent = partes.join(' + ') + (seleccion.length ? '' : ' · sin clientes se estima 1 persona');
   }
 
-  // ── Cama extra: solo en habitaciones que la permiten (sencillas) ───
+  // ── Cama extra: solo en tipos de habitación que la permiten ───
   function camaExtra() {
     const info = precios.cama_extra || { costo: null, habitaciones: [] };
     const permitida = !!(selHab && selHab.value && info.habitaciones.includes(String(selHab.value)));

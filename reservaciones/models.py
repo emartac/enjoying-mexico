@@ -46,7 +46,7 @@ class Reservacion(models.Model):
                   'Cancelada: libera el lugar y no cuenta en cobros.')
     camas_extra = models.PositiveSmallIntegerField(
         'Camas extra', default=0,
-        help_text='Solo en habitaciones que permiten cama extra (sencillas). Cada una suma el costo del viaje.')
+        help_text='Solo en tipos de habitación que permiten cama extra. Cada una suma al total de la reservación el costo por cama extra del viaje.')
     precio_personalizado = models.DecimalField(
         'Precio personalizado (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],

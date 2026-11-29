@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='tipohabitacion',
             name='permite_cama_extra',
-            field=models.BooleanField(default=False, help_text='Márcalo en las habitaciones sencillas: la reservación podrá agregar camas extra con costo.', verbose_name='Permite cama extra'),
+            field=models.BooleanField(default=False, help_text='Márcalo si en este tipo se puede pedir cama extra con costo (por ejemplo, Doble de una cama o Triple de dos camas).', verbose_name='Permite cama extra'),
         ),
     ]

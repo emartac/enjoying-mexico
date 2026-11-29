@@ -8,7 +8,7 @@ class TipoHabitacion(models.Model):
     descripcion = models.TextField('Descripción', blank=True)
     permite_cama_extra = models.BooleanField(
         'Permite cama extra', default=False,
-        help_text='Márcalo en las habitaciones sencillas: la reservación podrá agregar camas extra con costo.')
+        help_text='Márcalo si en este tipo se puede pedir cama extra con costo (por ejemplo, Doble de una cama o Triple de dos camas).')
 
     class Meta:
         verbose_name = 'Tipo de habitación'

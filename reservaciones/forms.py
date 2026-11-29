@@ -77,7 +77,7 @@ class ReservacionForm(forms.ModelForm):
         cleaned_data['camas_extra'] = camas
         if camas:
             if not habitacion or not habitacion.tipo.permite_cama_extra:
-                self.add_error('camas_extra', 'Solo las habitaciones que permiten cama extra (sencillas) pueden llevarla.')
+                self.add_error('camas_extra', 'Este tipo de habitación no permite cama extra. Actívalo en Tipos de habitación si se puede pedir.')
             elif viaje and viaje.costo_cama_extra is None:
                 self.add_error('camas_extra', 'Este viaje no tiene costo por cama extra. Captúralo en Editar viaje.')
         if viaje and not viaje.es_viaje_dia and not habitacion:

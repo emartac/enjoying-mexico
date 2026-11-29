@@ -21,7 +21,7 @@ class Viaje(models.Model):
     costo_cama_extra = models.DecimalField(
         'Costo por cama extra (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],
-        help_text='Monto fijo por cada cama extra en habitaciones que la permiten (sencillas).')
+        help_text='Monto fijo por cada cama extra, en los tipos de habitación que la permiten. Se cobra por reservación.')
     imagen_pase = models.ImageField(
         'Imagen para el pase de abordaje', upload_to='viajes/pase/', blank=True,
         help_text='Opcional. Foto horizontal del destino; aparece arriba del pase de abordaje.')

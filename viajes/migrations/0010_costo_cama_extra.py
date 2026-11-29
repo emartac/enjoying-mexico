@@ -14,6 +14,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='viaje',
             name='costo_cama_extra',
-            field=models.DecimalField(blank=True, decimal_places=2, help_text='Monto fijo por cada cama extra en habitaciones que la permiten (sencillas).', max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(0)], verbose_name='Costo por cama extra (MXN)'),
+            field=models.DecimalField(blank=True, decimal_places=2, help_text='Monto fijo por cada cama extra, en los tipos de habitación que la permiten. Se cobra por reservación.', max_digits=10, null=True, validators=[django.core.validators.MinValueValidator(0)], verbose_name='Costo por cama extra (MXN)'),
         ),
     ]

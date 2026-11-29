@@ -12,6 +12,8 @@
   .accion-rapida i { font-size: 1.4rem; }
   .lista-compacta .list-group-item { padding: .55rem .9rem; }
   .barra-ocupacion { height: 6px; }
+  .tabla-precios td { padding: 0; font-variant-numeric: tabular-nums; }
+  .tabla-precios tr:first-child td { font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; }
 </style>
 {% endblock %}
 
@@ -36,44 +38,6 @@
       <div class="col-4"><a href="{% url 'clientes:crear' %}" class="btn btn-outline-primary accion-rapida w-100"><i class="bi bi-person-plus"></i><span>Nuevo cliente</span></a></div>
       <div class="col-4"><a href="{% url 'reservaciones:lista' %}?saldo=1" class="btn btn-outline-danger accion-rapida w-100"><i class="bi bi-cash-coin"></i><span>Cobrar saldos</span></a></div>
     </div>
-  </div>
-</div>
-
-{# ── Indicadores ── #}
-<div class="row g-2 mb-3">
-  <div class="col-6 col-lg-3">
-    <a href="{% url 'reservaciones:lista' %}?saldo=1" class="text-decoration-none text-reset">
-      <div class="card shadow-sm kpi h-100" style="--kpi-color:#dc3545"><div class="card-body py-2">
-        <div class="kpi-etiqueta">Por cobrar</div>
-        <div class="kpi-valor text-danger">{{ total_por_cobrar|dinero }}</div>
-        <div class="small text-muted">{{ num_con_saldo }} reservación(es) con saldo</div>
-      </div></div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <div class="card shadow-sm kpi h-100" style="--kpi-color:#198754"><div class="card-body py-2">
-      <div class="kpi-etiqueta">Cobrado este mes</div>
-      <div class="kpi-valor text-success">{{ cobrado_mes|dinero }}</div>
-      <div class="small text-muted">desde el 1 de {{ hoy|date:"F" }}</div>
-    </div></div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a href="{% url 'reservaciones:lista' %}" class="text-decoration-none text-reset">
-      <div class="card shadow-sm kpi h-100"><div class="card-body py-2">
-        <div class="kpi-etiqueta">Reservaciones activas</div>
-        <div class="kpi-valor">{{ reservaciones_activas }}</div>
-        <div class="small text-muted">en viajes próximos o en curso</div>
-      </div></div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a href="{% url 'reservaciones:lista' %}?estado=pendiente" class="text-decoration-none text-reset">
-      <div class="card shadow-sm kpi h-100" style="--kpi-color:#ffc107"><div class="card-body py-2">
-        <div class="kpi-etiqueta">Por confirmar</div>
-        <div class="kpi-valor">{{ pendientes_confirmar }}</div>
-        <div class="small text-muted">reservaciones pendientes</div>
-      </div></div>
-    </a>
   </div>
 </div>
 
@@ -107,9 +71,21 @@
               <div class="small mt-1"><i class="bi bi-people me-1"></i>{{ v.viajeros }} viajero(s)</div>
               {% endif %}
             </div>
-            <div class="text-end small text-nowrap">
-              <div class="text-success">{{ v.cobrado|dinero }}</div>
-              {% if v.por_cobrar > 0 %}<div class="text-danger">debe {{ v.por_cobrar|dinero }}</div>{% else %}<div class="text-muted">sin saldo</div>{% endif %}
+            <div class="small text-nowrap">
+              {% if v.lista_precios %}
+              <table class="tabla-precios">
+                <tr class="text-muted"><td></td><td class="text-end">Precio</td><td class="text-end">Frecuente</td></tr>
+                {% for nombre, precio, frecuente in v.lista_precios %}
+                <tr>
+                  <td class="text-muted pe-2">{{ nombre }}</td>
+                  <td class="text-end fw-semibold">{{ precio|dinero }}</td>
+                  <td class="text-end ps-2">{% if frecuente is not None %}{{ frecuente|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </table>
+              {% else %}
+              <a href="{% url 'viajes:editar' v.pk %}" class="text-danger">Sin precio · capturar</a>
+              {% endif %}
             </div>
           </div>
           <div class="mt-1 d-flex gap-2">
@@ -194,6 +170,44 @@
         {% endfor %}
       </ul>
     </div>
+  </div>
+</div>
+
+{# ── Indicadores ── #}
+<div class="row g-2 mb-3">
+  <div class="col-6 col-lg-3">
+    <a href="{% url 'reservaciones:lista' %}?saldo=1" class="text-decoration-none text-reset">
+      <div class="card shadow-sm kpi h-100" style="--kpi-color:#dc3545"><div class="card-body py-2">
+        <div class="kpi-etiqueta">Por cobrar</div>
+        <div class="kpi-valor text-danger">{{ total_por_cobrar|dinero }}</div>
+        <div class="small text-muted">{{ num_con_saldo }} reservación(es) con saldo</div>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm kpi h-100" style="--kpi-color:#198754"><div class="card-body py-2">
+      <div class="kpi-etiqueta">Cobrado este mes</div>
+      <div class="kpi-valor text-success">{{ cobrado_mes|dinero }}</div>
+      <div class="small text-muted">desde el 1 de {{ hoy|date:"F" }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="{% url 'reservaciones:lista' %}" class="text-decoration-none text-reset">
+      <div class="card shadow-sm kpi h-100"><div class="card-body py-2">
+        <div class="kpi-etiqueta">Reservaciones activas</div>
+        <div class="kpi-valor">{{ reservaciones_activas }}</div>
+        <div class="small text-muted">en viajes próximos o en curso</div>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a href="{% url 'reservaciones:lista' %}?estado=pendiente" class="text-decoration-none text-reset">
+      <div class="card shadow-sm kpi h-100" style="--kpi-color:#ffc107"><div class="card-body py-2">
+        <div class="kpi-etiqueta">Por confirmar</div>
+        <div class="kpi-valor">{{ pendientes_confirmar }}</div>
+        <div class="small text-muted">reservaciones pendientes</div>
+      </div></div>
+    </a>
   </div>
 </div>
 {% endblock %}

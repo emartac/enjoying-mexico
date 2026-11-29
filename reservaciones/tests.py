@@ -119,6 +119,17 @@ class DesgloseYCamaExtraTests(TestCase):
         self.assertEqual(res.total, Decimal('6000') + 2 * Decimal('500'))
         self.assertEqual(res.desglose_precio()[-1]['etiqueta'], 'Cama extra')
 
+    def test_pase_de_abordar_menciona_la_cama_extra(self):
+        # Ana y Ale en una Doble de una cama piden una cama extra
+        self.doble.permite_cama_extra = True
+        self.doble.save()
+        res = reservar(self.viaje, self.ana, self.beto, habitacion=self.h_doble, camas_extra=1)
+        self.assertEqual(res.total, Decimal('4200') + Decimal('4500') + Decimal('500'))
+        self.client.post(reverse('reservaciones:enviar_pases', args=[res.pk]))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('<strong>Camas:</strong> 1 + 1 extra', mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
+
     def test_cama_extra_solo_en_habitaciones_que_la_permiten(self):
         form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_doble.pk,
                                 'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
@@ -150,6 +161,26 @@ class DesgloseYCamaExtraTests(TestCase):
         self.assertIn('Beto Ruiz', cuerpo)
         self.assertIn('Regular', cuerpo)
         self.assertIn('$4,500.00', cuerpo)
+
+
+class TableroTests(TestCase):
+    def test_proximas_salidas_muestran_precios_e_indicadores_al_final(self):
+        hoy = datetime.date.today()
+        user = User.objects.create_user('admin', password='x')
+        self.client.force_login(user)
+        doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2)
+        varios = crear_viaje(hoy + datetime.timedelta(days=6), hoy + datetime.timedelta(days=8), nombre='Zacatecas')
+        ViajeHabitacionPrecio.objects.create(viaje=varios, tipo_habitacion=doble,
+                                             precio_por_persona=4500, precio_frecuente=4200)
+        crear_viaje(hoy + datetime.timedelta(days=7), hoy + datetime.timedelta(days=7), nombre='Atlixco',
+                    precio_por_persona=900, precio_frecuente=850)
+        crear_viaje(hoy + datetime.timedelta(days=9), hoy + datetime.timedelta(days=9), nombre='Sin precio')
+        r = self.client.get(reverse('home'))
+        html = r.content.decode()
+        for texto in ('$4,500.00', '$4,200.00', '$900.00', '$850.00', 'Sin precio · capturar'):
+            self.assertIn(texto, html)
+        self.assertNotIn('sin saldo', html)
+        self.assertLess(html.index('Próximas salidas'), html.index('Por cobrar'))
 
 
 class EstadosTests(TestCase):

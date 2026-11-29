@@ -19,7 +19,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='reservacion',
             name='camas_extra',
-            field=models.PositiveSmallIntegerField(default=0, help_text='Solo en habitaciones que permiten cama extra (sencillas). Cada una suma el costo del viaje.', verbose_name='Camas extra'),
+            field=models.PositiveSmallIntegerField(default=0, help_text='Solo en tipos de habitación que permiten cama extra. Cada una suma al total de la reservación el costo por cama extra del viaje.', verbose_name='Camas extra'),
         ),
         migrations.AlterField(
             model_name='reservacion',

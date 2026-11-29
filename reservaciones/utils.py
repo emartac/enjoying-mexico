@@ -371,6 +371,8 @@ class PDFPaseAbordaje(FPDF):
         if res.habitacion:
             hab = res.habitacion
             camas = f'{hab.num_camas} cama' + ('s' if hab.num_camas != 1 else '')
+            if res.camas_extra and hab.tipo.permite_cama_extra:
+                camas += f' + {res.camas_extra} extra'
             alojamiento = f'{hab.tipo.nombre} con {camas}\n{hab.nombre_hotel}'.upper()
         else:
             alojamiento = 'VIAJE DE UN DÍA\n(SIN HOSPEDAJE)'
@@ -459,7 +461,10 @@ def enviar_pases_abordaje(request, reservacion):
             bloque_alojamiento = (
                 f'<p><strong>Hotel:</strong> {reservacion.habitacion.nombre_hotel}<br>'
                 f'<strong>Tipo:</strong> {reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}<br>'
-                f'<strong>Camas:</strong> {reservacion.habitacion.num_camas}</p>'
+                f'<strong>Camas:</strong> {reservacion.habitacion.num_camas}'
+                + (f' + {reservacion.camas_extra} extra'
+                   if reservacion.camas_extra and reservacion.habitacion.tipo.permite_cama_extra else '')
+                + '</p>'
             )
         else:
             bloque_alojamiento = '<p>Viaje de un día (sin hospedaje)</p>'
