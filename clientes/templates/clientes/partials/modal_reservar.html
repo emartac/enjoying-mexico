@@ -1,0 +1,161 @@
+<!-- Modal: nueva reservación para este cliente (queda como titular) -->
+<div class="modal fade" id="modalReservarCliente" tabindex="-1" aria-labelledby="modalReservarLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="form-reservar-cliente" method="post" action="{% url 'reservaciones:crear' %}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="clientes" value="{{ cliente.pk }}">
+        <input type="hidden" name="titular" value="{{ cliente.pk }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalReservarLabel"><i class="bi bi-calendar-plus me-1"></i>Nueva reservación</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small mb-3">Titular: <strong>{{ cliente }}</strong>
+            {% if not cliente.datos_contacto_completos %}<br><span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Le falta {{ cliente.datos_faltantes|join:" y " }}: el titular debe tenerlos. <a href="{% url 'clientes:editar' cliente.pk %}">Completar datos</a></span>{% endif %}
+          </p>
+          <div id="rc-errores" class="alert alert-danger small py-2" style="display:none"></div>
+
+          {% if viajes_para_reservar %}
+          <div class="mb-3">
+            <label class="form-label small mb-1" for="rc-viaje">Viaje *</label>
+            <select class="form-select" id="rc-viaje" name="viaje">
+              <option value="">— Elige un viaje —</option>
+              {% for v in viajes_para_reservar %}
+              <option value="{{ v.pk }}">{{ v.nombre }} · {{ v.fecha_salida|date:"d M" }}{% if v.fecha_regreso != v.fecha_salida %} – {{ v.fecha_regreso|date:"d M" }}{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div id="rc-detalle" style="display:none">
+            <div class="mb-3" id="rc-caja-habitacion">
+              <label class="form-label small mb-1" for="rc-habitacion">Habitación *</label>
+              <select class="form-select" id="rc-habitacion" name="habitacion"></select>
+              <div class="form-text" id="rc-aviso-habitacion"></div>
+            </div>
+            <div class="mb-3" id="rc-caja-camas" style="display:none">
+              <label class="form-label small mb-1" for="rc-camas">Camas extra</label>
+              <input type="number" class="form-control" id="rc-camas" name="camas_extra" value="0" min="0" style="max-width:8rem">
+              <div class="form-text" id="rc-texto-cama"></div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small mb-1" for="rc-estado">Estado</label>
+              <select class="form-select" id="rc-estado" name="estado">
+                <option value="pendiente">Pendiente (apartada, falta confirmar)</option>
+                <option value="confirmada">Confirmada (lugar asegurado)</option>
+              </select>
+            </div>
+            <div class="border rounded p-2 bg-light d-flex justify-content-between align-items-center">
+              <span class="small" id="rc-tarifa">Precio estimado</span>
+              <span class="fw-bold" id="rc-total">—</span>
+            </div>
+          </div>
+          {% else %}
+          <p class="text-muted mb-0">No hay viajes activos próximos. <a href="{% url 'viajes:crear' %}">Crear viaje</a></p>
+          {% endif %}
+        </div>
+        <div class="modal-footer justify-content-between">
+          <a href="#" id="rc-completo" class="small">Abrir formulario completo (agregar acompañantes)</a>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+            {% if viajes_para_reservar %}
+            <button type="submit" class="btn btn-primary btn-sm" id="rc-guardar"><i class="bi bi-save me-1"></i>Crear reservación</button>
+            {% endif %}
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('form-reservar-cliente');
+  const selViaje = document.getElementById('rc-viaje');
+  const linkCompleto = document.getElementById('rc-completo');
+  const urlCompleto = '{% url "reservaciones:crear" %}?clientes={{ cliente.pk }}&titular={{ cliente.pk }}';
+  linkCompleto.href = urlCompleto;
+  if (!selViaje) return;
+
+  const selHab = document.getElementById('rc-habitacion');
+  const cajaHab = document.getElementById('rc-caja-habitacion');
+  const avisoHab = document.getElementById('rc-aviso-habitacion');
+  const cajaCamas = document.getElementById('rc-caja-camas');
+  const inpCamas = document.getElementById('rc-camas');
+  const errDiv = document.getElementById('rc-errores');
+  const detalle = document.getElementById('rc-detalle');
+  const dinero = n => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let datos = null;
+
+  function actualizarPrecio() {
+    const tarifaEl = document.getElementById('rc-tarifa');
+    const totalEl = document.getElementById('rc-total');
+    if (!datos) { totalEl.textContent = '—'; return; }
+    let t = datos.tarifa_dia;
+    let hab = null;
+    if (!datos.es_viaje_dia) {
+      hab = datos.habitaciones.find(h => String(h.id) === selHab.value) || null;
+      t = hab ? hab.tarifa : null;
+    }
+    const permiteCama = !!(hab && hab.permite_cama_extra);
+    cajaCamas.style.display = permiteCama ? '' : 'none';
+    if (!permiteCama) inpCamas.value = 0;
+    document.getElementById('rc-texto-cama').textContent = permiteCama
+      ? (datos.costo_cama_extra !== null ? 'Cada cama extra cuesta ' + dinero(datos.costo_cama_extra) + ' (por reservación).'
+                                         : 'Este viaje no tiene costo por cama extra.') : '';
+    if (!t) { tarifaEl.textContent = datos.es_viaje_dia || hab ? 'Sin precio capturado' : 'Elige una habitación'; totalEl.textContent = '—'; return; }
+    const camas = permiteCama && datos.costo_cama_extra !== null ? (parseInt(inpCamas.value, 10) || 0) : 0;
+    tarifaEl.textContent = 'Tarifa ' + t.tarifa.toLowerCase() + (camas ? ' + ' + camas + ' cama(s) extra' : '');
+    totalEl.textContent = dinero(t.precio + camas * (datos.costo_cama_extra || 0));
+  }
+
+  selViaje.addEventListener('change', function () {
+    errDiv.style.display = 'none';
+    datos = null;
+    linkCompleto.href = urlCompleto + (this.value ? '&viaje=' + this.value : '');
+    if (!this.value) { detalle.style.display = 'none'; return; }
+    fetch('{% url "reservaciones:opciones_viaje" %}?viaje=' + this.value + '&cliente={{ cliente.pk }}')
+      .then(r => r.json())
+      .then(d => {
+        datos = d;
+        detalle.style.display = '';
+        cajaHab.style.display = d.es_viaje_dia ? 'none' : '';
+        selHab.innerHTML = '';
+        if (!d.es_viaje_dia) {
+          selHab.insertAdjacentHTML('beforeend', '<option value="">— Elige una habitación —</option>');
+          d.habitaciones.forEach(h => {
+            const precio = h.tarifa ? ' — ' + dinero(h.tarifa.precio) + ' (' + h.tarifa.tarifa.toLowerCase() + ')' : ' — sin precio';
+            selHab.insertAdjacentHTML('beforeend', '<option value="' + h.id + '">' + esc(h.etiqueta) + ' · ' + h.libres + ' lugar(es)' + precio + '</option>');
+          });
+          avisoHab.innerHTML = d.habitaciones.length ? '' :
+            '<span class="text-danger">Este viaje no tiene habitaciones con lugar. Agrégalas en <a href="' + d.url_viaje + '">el viaje</a> o usa el formulario completo.</span>';
+        }
+        actualizarPrecio();
+      });
+  });
+  selHab.addEventListener('change', actualizarPrecio);
+  inpCamas.addEventListener('input', actualizarPrecio);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    errDiv.style.display = 'none';
+    if (!selViaje.value) { errDiv.textContent = 'Elige un viaje.'; errDiv.style.display = ''; return; }
+    const btn = document.getElementById('rc-guardar');
+    btn.disabled = true;
+    fetch(form.action, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: new FormData(form) })
+      .then(r => r.json())
+      .then(d => {
+        if (d.ok) { window.location.href = d.redirect; return; }
+        btn.disabled = false;
+        errDiv.innerHTML = d.errores.map(esc).join('<br>');
+        errDiv.style.display = '';
+      })
+      .catch(() => {
+        btn.disabled = false;
+        errDiv.textContent = 'No se pudo crear la reservación. Revisa tu conexión e inténtalo de nuevo.';
+        errDiv.style.display = '';
+      });
+  });
+});
+</script>

@@ -163,6 +163,61 @@ class DesgloseYCamaExtraTests(TestCase):
         self.assertIn('$4,500.00', cuerpo)
 
 
+class ReservarDesdeClienteTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        hoy = datetime.date.today()
+        self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2, permite_cama_extra=True)
+        self.viaje = crear_viaje(hoy + datetime.timedelta(days=6), hoy + datetime.timedelta(days=8),
+                                 nombre='Zacatecas', costo_cama_extra=Decimal('500'))
+        ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=self.doble,
+                                             precio_por_persona=4500, precio_frecuente=4200)
+        self.hab = Habitacion.objects.create(nombre_hotel='Mesón', tipo=self.doble, numero='204')
+        ViajeHabitacion.objects.create(viaje=self.viaje, habitacion=self.hab)
+        self.ana = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='a@x.com',
+                                          telefono='1', viajero_frecuente=True)
+
+    def test_ficha_del_cliente_tiene_la_ventana(self):
+        r = self.client.get(reverse('clientes:detalle', args=[self.ana.pk]))
+        self.assertContains(r, 'modalReservarCliente')
+        self.assertContains(r, 'Zacatecas')
+        self.assertContains(r, f"/reservaciones/nueva/?clientes={self.ana.pk}&titular={self.ana.pk}'")
+        # El formulario completo abre con la clienta ya elegida como titular
+        r = self.client.get(reverse('reservaciones:crear'), {'clientes': self.ana.pk, 'titular': self.ana.pk})
+        self.assertContains(r, '"nombre": "Ana P\\u00e9rez"')
+
+    def test_opciones_del_viaje(self):
+        r = self.client.get(reverse('reservaciones:opciones_viaje'),
+                            {'viaje': self.viaje.pk, 'cliente': self.ana.pk})
+        d = r.json()
+        self.assertFalse(d['es_viaje_dia'])
+        self.assertEqual(d['habitaciones'][0]['libres'], 2)
+        self.assertEqual(d['habitaciones'][0]['tarifa'], {'precio': 4200.0, 'tarifa': 'Frecuente'})
+        self.assertEqual(d['costo_cama_extra'], 500.0)
+
+    def test_crear_desde_la_ventana(self):
+        datos = {'viaje': self.viaje.pk, 'habitacion': self.hab.pk, 'camas_extra': '1',
+                 'estado': 'pendiente', 'clientes': self.ana.pk, 'titular': self.ana.pk}
+        r = self.client.post(reverse('reservaciones:crear'), datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertTrue(r.json()['ok'])
+        res = Reservacion.objects.get()
+        self.assertEqual(r.json()['redirect'], reverse('reservaciones:detalle', args=[res.pk]))
+        self.assertEqual(res.titular, self.ana)
+        self.assertEqual(res.total, Decimal('4700'))
+        # El aviso de éxito sale como ventana emergente en la siguiente página
+        r = self.client.get(r.json()['redirect'])
+        self.assertContains(r, 'aviso-emergente')
+        self.assertContains(r, 'creada con 1 cliente(s)')
+
+    def test_errores_se_muestran_en_la_ventana(self):
+        datos = {'viaje': self.viaje.pk, 'estado': 'pendiente',
+                 'clientes': self.ana.pk, 'titular': self.ana.pk}
+        r = self.client.post(reverse('reservaciones:crear'), datos, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(any('elige la habitación' in e for e in r.json()['errores']))
+        self.assertFalse(Reservacion.objects.exists())
+
+
 class TableroTests(TestCase):
     def test_proximas_salidas_muestran_precios_e_indicadores_al_final(self):
         hoy = datetime.date.today()

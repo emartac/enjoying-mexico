@@ -52,6 +52,11 @@ class ClienteDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['reservaciones'] = self.object.reservacion_set.select_related('viaje', 'habitacion__tipo').order_by('-creado')
+        # Para la ventana "Nueva reservación" de este cliente
+        import datetime
+        from viajes.models import Viaje
+        ctx['viajes_para_reservar'] = (Viaje.objects.filter(activo=True, fecha_regreso__gte=datetime.date.today())
+                                       .order_by('fecha_salida'))
         return ctx
 
 

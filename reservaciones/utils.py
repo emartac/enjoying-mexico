@@ -55,7 +55,9 @@ class PDFReservacion(FPDF):
         self.cell(55, 6, etiqueta + ':', ln=False)
         self.set_text_color(0, 0, 0)
         self.set_font('Helvetica', 'B', 10)
-        self.cell(0, 6, str(valor), ln=True)
+        # multi_cell: el texto largo baja de renglón (alineado con la columna del valor)
+        texto = str(valor).replace('\r\n', '\n').strip()
+        self.multi_cell(0, 6, texto, align='L', new_x='LMARGIN', new_y='NEXT')
 
     def tabla_encabezado(self, cols, anchos):
         self.set_font('Helvetica', 'B', 9)
@@ -85,7 +87,7 @@ def generar_pdf_reservacion(request, reservacion):
     pdf.fila_dato('Fecha salida', reservacion.viaje.fecha_salida.strftime('%d/%m/%Y'))
     pdf.fila_dato('Fecha regreso', reservacion.viaje.fecha_regreso.strftime('%d/%m/%Y'))
     if reservacion.viaje.incluye:
-        pdf.fila_dato('Incluye', reservacion.viaje.incluye[:100])
+        pdf.fila_dato('Incluye', reservacion.viaje.incluye)
     pdf.ln(4)
 
     # Alojamiento

@@ -106,13 +106,25 @@
 
   {% block breadcrumb %}{% endblock %}
 
+  {# Avisos como ventanas emergentes (arriba a la derecha). Los de éxito se cierran solos; #}
+  {# los de advertencia y error se quedan hasta que se cierran. #}
   {% if messages %}
+  <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:1090">
     {% for msg in messages %}
-      <div class="alert alert-{{ msg.tags|default:'info' }} alert-dismissible fade show" role="alert">
-        {{ msg }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    {% with nivel=msg.level_tag %}
+    <div class="toast aviso-emergente align-items-center border-0 text-bg-{% if nivel == 'error' %}danger{% elif nivel == 'warning' %}warning{% elif nivel == 'success' %}success{% else %}primary{% endif %}"
+         role="{% if nivel == 'error' or nivel == 'warning' %}alert{% else %}status{% endif %}" aria-live="assertive" aria-atomic="true"
+         data-bs-autohide="{% if nivel == 'error' or nivel == 'warning' %}false{% else %}true{% endif %}" data-bs-delay="5000">
+      <div class="d-flex">
+        <div class="toast-body">
+          <i class="bi {% if nivel == 'success' %}bi-check-circle-fill{% elif nivel == 'error' %}bi-x-octagon-fill{% elif nivel == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>{{ msg }}
+        </div>
+        <button type="button" class="btn-close {% if nivel != 'warning' %}btn-close-white{% endif %} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
       </div>
+    </div>
+    {% endwith %}
     {% endfor %}
+  </div>
   {% endif %}
 
   {% block contenido %}{% endblock %}
@@ -120,6 +132,9 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  document.querySelectorAll('.aviso-emergente').forEach(el => bootstrap.Toast.getOrCreateInstance(el).show());
+</script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

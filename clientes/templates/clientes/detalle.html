@@ -85,9 +85,9 @@
     <div class="card shadow-sm">
       <div class="card-header d-flex justify-content-between align-items-center">
         <span><i class="bi bi-calendar-check me-1"></i>Reservaciones</span>
-        <a href="{% url 'reservaciones:crear' %}" class="btn btn-sm btn-primary">
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalReservarCliente">
           <i class="bi bi-plus-lg me-1"></i>Nueva
-        </a>
+        </button>
       </div>
       <div class="table-responsive">
         <table class="table table-sm table-hover mb-0">
@@ -118,6 +118,8 @@
     </div>
   </div>
 </div>
+
+{% include 'clientes/partials/modal_reservar.html' %}
 {% endblock %}
 
 {% block extra_js %}

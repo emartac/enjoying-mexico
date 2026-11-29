@@ -321,6 +321,65 @@ class ReservacionCreateView(LoginRequiredMixin, ClientesReservacionMixin, Create
     def mensaje_exito(self, num):
         return f'Reservación {self.object.codigo} creada con {num} cliente(s).'
 
+    # Desde la ventana emergente (ficha del cliente) se envía sin recargar la página
+    def _es_ajax(self):
+        return self.request.headers.get('x-requested-with') == 'XMLHttpRequest'
+
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        if self._es_ajax() and getattr(self, 'object', None) and self.object.pk:
+            return JsonResponse({'ok': True, 'redirect': self.get_success_url()})
+        return respuesta
+
+    def form_invalid(self, form):
+        if self._es_ajax():
+            errores = [str(e) for e in form.non_field_errors()]
+            for campo, lista in form.errors.items():
+                if campo != '__all__':
+                    errores += [f'{form.fields[campo].label}: {e}' for e in lista]
+            return JsonResponse({'ok': False, 'errores': errores}, status=400)
+        return super().form_invalid(form)
+
+
+@login_required
+def opciones_viaje(request):
+    """Habitaciones con lugar y precios de un viaje, para reservar desde la ficha del cliente."""
+    from viajes.models import Viaje, ViajeHabitacion
+    viaje = get_object_or_404(Viaje, pk=request.GET.get('viaje') or 0)
+    cliente = Cliente.objects.filter(pk=request.GET.get('cliente') or 0).first()
+    frecuente = bool(cliente and cliente.frecuente_vigente(viaje.fecha_salida))
+    precios = {p.tipo_habitacion_id: p for p in viaje.precios.all()}
+
+    def tarifa(normal, frec):
+        if normal is None:
+            return None
+        usa_frec = frecuente and frec is not None
+        return {'precio': float(frec if usa_frec else normal), 'tarifa': 'Frecuente' if usa_frec else 'Regular'}
+
+    habitaciones = []
+    for vh in (ViajeHabitacion.objects.filter(viaje=viaje)
+               .select_related('habitacion__tipo').order_by('habitacion__nombre_hotel', 'habitacion__numero')):
+        h = vh.habitacion
+        ocupados = ClienteReservacion.objects.filter(
+            reservacion__habitacion=h, reservacion__viaje=viaje).exclude(reservacion__estado='cancelada').count()
+        libres = h.tipo.capacidad - ocupados
+        if libres <= 0:
+            continue
+        p = precios.get(h.tipo_id)
+        habitaciones.append({
+            'id': h.pk, 'etiqueta': str(h), 'libres': libres,
+            'permite_cama_extra': h.tipo.permite_cama_extra,
+            'tarifa': tarifa(p.precio_por_persona, p.precio_frecuente) if p else None,
+        })
+    return JsonResponse({
+        'es_viaje_dia': viaje.es_viaje_dia,
+        'duracion': viaje.duracion_texto,
+        'tarifa_dia': tarifa(viaje.precio_por_persona, viaje.precio_frecuente) if viaje.es_viaje_dia else None,
+        'habitaciones': habitaciones,
+        'costo_cama_extra': float(viaje.costo_cama_extra) if viaje.costo_cama_extra is not None else None,
+        'url_viaje': reverse('viajes:detalle', args=[viaje.pk]),
+    })
+
 
 class ReservacionUpdateView(LoginRequiredMixin, ClientesReservacionMixin, UpdateView):
     model = Reservacion
