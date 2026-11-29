@@ -8,7 +8,7 @@ from .models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio, PuntoAbordaje
 class ViajeForm(forms.ModelForm):
     class Meta:
         model = Viaje
-        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'incluye', 'descripcion', 'imagen_pase', 'activo']
+        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'imagen_pase', 'activo']
         widgets = {
             'fecha_salida': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'fecha_regreso': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
@@ -24,6 +24,7 @@ class ViajeForm(forms.ModelForm):
             cleaned_data['precio_por_persona'] = 0
             cleaned_data['precio_frecuente'] = None
         else:
+            cleaned_data['costo_cama_extra'] = None  # en viajes de un día no hay hospedaje
             if not cleaned_data.get('precio_por_persona'):
                 cleaned_data['precio_por_persona'] = 0
         return cleaned_data

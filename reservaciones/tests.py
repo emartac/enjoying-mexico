@@ -1,3 +1,159 @@
-from django.test import TestCase
+import datetime
+from decimal import Decimal
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.core import mail
+from django.test import TestCase
+from django.urls import NoReverseMatch, reverse
+
+from clientes.models import Cliente
+from hoteles.models import Habitacion, TipoHabitacion
+from viajes.models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio
+from .forms import ReservacionForm
+from .models import ClienteReservacion, Reservacion
+
+D = datetime.date
+
+
+def crear_viaje(salida, regreso, nombre='Viaje', **extra):
+    return Viaje.objects.create(nombre=nombre, destino=nombre, fecha_salida=salida,
+                                fecha_regreso=regreso, **extra)
+
+
+def reservar(viaje, *clientes, habitacion=None, estado='confirmada', **extra):
+    res = Reservacion.objects.create(viaje=viaje, habitacion=habitacion, estado=estado,
+                                     fecha_checkin=viaje.fecha_salida,
+                                     fecha_checkout=viaje.fecha_regreso, **extra)
+    for i, c in enumerate(clientes):
+        ClienteReservacion.objects.create(reservacion=res, cliente=c, es_titular=(i == 0))
+    return res
+
+
+class ViajeroFrecuenteTests(TestCase):
+    def setUp(self):
+        self.ana = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='a@x.com',
+                                          telefono='1', viajero_frecuente=True)
+        # Simula un cliente marcado antes de que existiera la regla
+        Cliente.objects.filter(pk=self.ana.pk).update(frecuente_desde=None)
+        self.ana.refresh_from_db()
+
+    def test_sin_viajes_sigue_vigente(self):
+        self.assertTrue(self.ana.frecuente_vigente(D(2030, 1, 1)))
+        self.assertEqual(self.ana.estado_frecuente, ('vigente', None))
+
+    def test_vence_un_anio_despues_del_ultimo_viaje(self):
+        reservar(crear_viaje(D(2026, 3, 1), D(2026, 3, 3)), self.ana)
+        self.assertTrue(self.ana.frecuente_vigente(D(2027, 3, 3)))
+        self.assertFalse(self.ana.frecuente_vigente(D(2027, 3, 4)))
+
+    def test_los_viajes_cancelados_no_cuentan(self):
+        reservar(crear_viaje(D(2026, 3, 1), D(2026, 3, 3)), self.ana)
+        reservar(crear_viaje(D(2027, 1, 1), D(2027, 1, 2)), self.ana, estado='cancelada')
+        self.assertFalse(self.ana.frecuente_vigente(D(2027, 6, 1)))
+
+    def test_al_vencer_no_la_recupera_con_un_viaje_nuevo(self):
+        reservar(crear_viaje(D(2024, 1, 1), D(2024, 1, 3)), self.ana)
+        reservar(crear_viaje(D(2026, 1, 1), D(2026, 1, 3)), self.ana)  # más de un año después
+        self.assertFalse(self.ana.frecuente_vigente(D(2026, 2, 1)))
+        self.assertEqual(self.ana.vencimiento_frecuente(D(2026, 2, 1)), D(2025, 1, 3))
+
+    def test_renovar_empieza_de_nuevo(self):
+        user = User.objects.create_user('admin', password='x')
+        self.client.force_login(user)
+        reservar(crear_viaje(D(2024, 1, 1), D(2024, 1, 3)), self.ana)
+        self.assertFalse(self.ana.frecuente_vigente())
+        self.client.post(reverse('clientes:renovar_frecuente', args=[self.ana.pk]))
+        self.ana.refresh_from_db()
+        self.assertEqual(self.ana.frecuente_desde, datetime.date.today())
+        self.assertTrue(self.ana.frecuente_vigente())
+
+    def test_marcar_y_desmarcar_guarda_la_fecha(self):
+        beto = Cliente.objects.create(nombre='Beto', apellido='R', email='b@x.com')
+        self.assertIsNone(beto.frecuente_desde)
+        beto.viajero_frecuente = True
+        beto.save()
+        self.assertEqual(beto.frecuente_desde, datetime.date.today())
+        beto.viajero_frecuente = False
+        beto.save()
+        self.assertIsNone(beto.frecuente_desde)
+
+
+class DesgloseYCamaExtraTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('admin', password='x')
+        self.client.force_login(self.user)
+        self.sencilla = TipoHabitacion.objects.create(nombre='Sencilla', capacidad=1, permite_cama_extra=True)
+        self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=2)
+        self.viaje = crear_viaje(D(2027, 3, 1), D(2027, 3, 3), nombre='Oaxaca',
+                                 costo_cama_extra=Decimal('500'))
+        ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=self.doble,
+                                             precio_por_persona=4500, precio_frecuente=4200)
+        ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=self.sencilla,
+                                             precio_por_persona=6000, precio_frecuente=5500)
+        self.h_doble = Habitacion.objects.create(nombre_hotel='Mesón', tipo=self.doble, numero='101')
+        self.h_sencilla = Habitacion.objects.create(nombre_hotel='Mesón', tipo=self.sencilla, numero='301')
+        for h in (self.h_doble, self.h_sencilla):
+            ViajeHabitacion.objects.create(viaje=self.viaje, habitacion=h)
+        self.ana = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='a@x.com',
+                                          telefono='1', viajero_frecuente=True)
+        self.beto = Cliente.objects.create(nombre='Beto', apellido='Ruiz', email='b@x.com')
+
+    def test_desglose_por_pasajero(self):
+        res = reservar(self.viaje, self.ana, self.beto, habitacion=self.h_doble)
+        filas = res.desglose_por_cliente()
+        self.assertEqual([(f['cliente'], f['tarifa'], f['precio']) for f in filas],
+                         [(self.ana, 'Frecuente', Decimal('4200')), (self.beto, 'Regular', Decimal('4500'))])
+        self.assertEqual(res.total, Decimal('8700'))
+
+    def test_frecuente_vencido_paga_regular(self):
+        Cliente.objects.filter(pk=self.ana.pk).update(frecuente_desde=D(2024, 6, 1))
+        reservar(crear_viaje(D(2025, 1, 1), D(2025, 1, 3)), self.ana)
+        res = reservar(self.viaje, self.ana, habitacion=self.h_doble)
+        fila = res.desglose_por_cliente()[0]
+        self.assertEqual(fila['tarifa'], 'Regular')
+        self.assertTrue(fila['frecuente_vencido'])
+        self.assertEqual(res.total, Decimal('4500'))
+
+    def test_cama_extra_suma_al_total(self):
+        res = reservar(self.viaje, self.beto, habitacion=self.h_sencilla, camas_extra=2)
+        self.assertEqual(res.total, Decimal('6000') + 2 * Decimal('500'))
+        self.assertEqual(res.desglose_precio()[-1]['etiqueta'], 'Cama extra')
+
+    def test_cama_extra_solo_en_habitaciones_que_la_permiten(self):
+        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_doble.pk,
+                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
+        self.assertFalse(form.is_valid())
+        self.assertIn('camas_extra', form.errors)
+        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_sencilla.pk,
+                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_cama_extra_requiere_costo_en_el_viaje(self):
+        self.viaje.costo_cama_extra = None
+        self.viaje.save()
+        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.h_sencilla.pk,
+                                'camas_extra': 1, 'estado': 'pendiente'}, viaje_id=self.viaje.pk)
+        self.assertFalse(form.is_valid())
+        self.assertIn('Editar viaje', str(form.errors['camas_extra']))
+
+    def test_pantalla_pdf_y_correo_muestran_cada_pasajero(self):
+        res = reservar(self.viaje, self.ana, self.beto, habitacion=self.h_doble)
+        r = self.client.get(reverse('reservaciones:detalle', args=[res.pk]))
+        self.assertContains(r, 'Pasajero')
+        self.assertContains(r, 'Frecuente')
+        self.assertContains(r, '$4,200.00')
+        r = self.client.get(reverse('reservaciones:pdf', args=[res.pk]))
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.client.post(reverse('reservaciones:enviar_email', args=[res.pk]))
+        self.assertEqual(len(mail.outbox), 1)
+        cuerpo = mail.outbox[0].body
+        self.assertIn('Beto Ruiz', cuerpo)
+        self.assertIn('Regular', cuerpo)
+        self.assertIn('$4,500.00', cuerpo)
+
+
+class EstadosTests(TestCase):
+    def test_solo_tres_estados(self):
+        self.assertEqual([e for e, _ in Reservacion.ESTADOS], ['pendiente', 'confirmada', 'cancelada'])
+        with self.assertRaises(NoReverseMatch):
+            reverse('reservaciones:completar', args=[1])

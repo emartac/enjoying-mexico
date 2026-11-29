@@ -18,6 +18,10 @@ class Viaje(models.Model):
     )
     incluye = models.TextField('¿Qué incluye?', blank=True, help_text='Lista de servicios incluidos')
     capacidad_maxima = models.PositiveIntegerField('Capacidad máxima de viajeros', default=0)
+    costo_cama_extra = models.DecimalField(
+        'Costo por cama extra (MXN)', max_digits=10, decimal_places=2,
+        null=True, blank=True, validators=[MinValueValidator(0)],
+        help_text='Monto fijo por cada cama extra en habitaciones que la permiten (sencillas).')
     imagen_pase = models.ImageField(
         'Imagen para el pase de abordaje', upload_to='viajes/pase/', blank=True,
         help_text='Opcional. Foto horizontal del destino; aparece arriba del pase de abordaje.')

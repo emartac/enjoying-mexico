@@ -39,23 +39,29 @@
       </table>
     </div>
 
-    <div style="background:#f8f9fa;border-radius:6px;padding:16px;margin:16px 0">
-      <h3 style="margin:0 0 12px;color:#0d6efd;font-size:15px">Pasajeros</h3>
-      {% for cr in clientes_res %}
-      <p style="margin:4px 0;font-size:14px">
-        {{ forloop.counter }}. <strong>{{ cr.cliente }}</strong>{% if cr.es_titular %} <span style="background:#0d6efd;color:white;font-size:11px;padding:1px 6px;border-radius:3px">Titular</span>{% endif %}
-      </p>
-      {% endfor %}
-    </div>
-
     <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:16px;margin:16px 0">
-      <h3 style="margin:0 0 8px;font-size:15px">Resumen de pago</h3>
-      <table style="width:100%;font-size:14px">
-        <tr><td>Habitación ({{ reservacion.num_clientes }} persona(s))</td><td style="text-align:right">${{ reservacion.costo_habitacion }}</td></tr>
-        <tr style="font-weight:bold"><td>Total</td><td style="text-align:right">${{ reservacion.total }}</td></tr>
-        <tr style="color:#198754"><td>Total pagado</td><td style="text-align:right">${{ reservacion.total_pagado }}</td></tr>
+      <h3 style="margin:0 0 8px;font-size:15px">Pasajeros y pago</h3>
+      <table style="width:100%;font-size:14px;border-collapse:collapse">
+        <tr style="color:#666;font-size:12px;text-align:left">
+          <th style="padding:4px 0">Pasajero</th><th style="padding:4px 0">Tarifa</th><th style="padding:4px 0;text-align:right">Precio</th>
+        </tr>
+        {% for f in desglose_clientes %}
+        <tr>
+          <td style="padding:4px 0">{{ f.cliente }}{% if f.es_titular %} <span style="background:#0d6efd;color:white;font-size:11px;padding:1px 6px;border-radius:3px">Titular</span>{% endif %}</td>
+          <td style="padding:4px 0">{{ f.tarifa }}</td>
+          <td style="padding:4px 0;text-align:right">{% if reservacion.precio_personalizado is None %}${{ f.precio|floatformat:"2g" }}{% else %}&mdash;{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% if reservacion.precio_personalizado is None and camas_extra %}
+        <tr><td colspan="2" style="padding:4px 0">Cama extra ({{ camas_extra }} &times; ${{ costo_cama|floatformat:"2g" }})</td><td style="padding:4px 0;text-align:right">${{ subtotal_camas|floatformat:"2g" }}</td></tr>
+        {% endif %}
+        {% if reservacion.precio_personalizado is not None %}
+        <tr><td colspan="2" style="padding:4px 0">Precio acordado</td><td style="padding:4px 0;text-align:right">${{ reservacion.precio_personalizado|floatformat:"2g" }}</td></tr>
+        {% endif %}
+        <tr style="font-weight:bold;border-top:1px solid #e0c46c"><td colspan="2" style="padding:6px 0 4px">Total</td><td style="padding:6px 0 4px;text-align:right">${{ reservacion.total|floatformat:"2g" }}</td></tr>
+        <tr style="color:#198754"><td colspan="2" style="padding:4px 0">Total pagado</td><td style="padding:4px 0;text-align:right">${{ reservacion.total_pagado|floatformat:"2g" }}</td></tr>
         <tr style="font-weight:bold;color:{% if reservacion.saldo_pendiente > 0 %}#dc3545{% else %}#198754{% endif %}">
-          <td>Saldo pendiente</td><td style="text-align:right">${{ reservacion.saldo_pendiente }}</td>
+          <td colspan="2" style="padding:4px 0">Saldo pendiente</td><td style="padding:4px 0;text-align:right">${{ reservacion.saldo_pendiente|floatformat:"2g" }}</td>
         </tr>
       </table>
     </div>

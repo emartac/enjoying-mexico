@@ -116,7 +116,11 @@ class ReservacionDetailView(LoginRequiredMixin, DetailView):
             ctx['aviso_titular'] = f'Al titular {titular} le falta {" y ".join(titular.datos_faltantes)}.'
         ctx['con_correo'] = [c for c in clientes if c.email]
         ctx['sin_correo'] = [c for c in clientes if not c.email]
-        ctx['desglose'] = self.object.desglose_precio() if self.object.precio_personalizado is None else []
+        ctx['ayuda_estado'] = Reservacion.AYUDA_ESTADOS.get(self.object.estado, '')
+        ctx['desglose_clientes'] = self.object.desglose_por_cliente()
+        ctx['vencidos'] = {f['cliente'].pk for f in ctx['desglose_clientes'] if f['frecuente_vencido']}
+        ctx['camas_extra'], ctx['costo_cama'] = self.object.precio_cama_extra()
+        ctx['subtotal_camas'] = ctx['camas_extra'] * ctx['costo_cama']
         ctx['pagos'] = self.object.pagos.order_by('-fecha')
         ctx['agregar_form'] = AgregarClienteForm(self.object)
         ctx['pago_form'] = PagoForm()
@@ -172,15 +176,24 @@ class ClientesReservacionMixin:
                     ids.append(int(v))
             titular = data.get('titular', '')
         encontrados = Cliente.objects.in_bulk(ids)
+        salida = self._fecha_salida()
         seleccion = [
             {'id': c.pk, 'nombre': str(c), 'email': c.email or '', 'telefono': c.telefono or '',
-             'frecuente': c.viajero_frecuente, 'tingo': c.es_tingo, 'no_deseado': c.no_deseado,
+             'frecuente': c.frecuente_vigente(salida),
+             'frecuente_vencido': c.viajero_frecuente and not c.frecuente_vigente(salida), 'tingo': c.es_tingo, 'no_deseado': c.no_deseado,
              'motivo_no_deseado': c.motivo_no_deseado, 'titular': str(c.pk) == titular}
             for c in (encontrados.get(i) for i in ids) if c
         ]
         if seleccion and not any(s['titular'] for s in seleccion):
             seleccion[0]['titular'] = True
         return seleccion
+
+    def _fecha_salida(self):
+        """Salida del viaje elegido: la condición de frecuente se evalúa a esa fecha."""
+        from viajes.models import Viaje
+        viaje_id = self._viaje_id()
+        viaje = Viaje.objects.filter(pk=viaje_id).only('fecha_salida').first() if viaje_id else None
+        return viaje.fecha_salida if viaje else None
 
     def _precios_para_js(self):
         """Precios por persona para calcular el total en vivo en el formulario."""
@@ -195,7 +208,10 @@ class ClientesReservacionMixin:
         # Precio por tipo de habitación; si el tipo no tiene, el precio antiguo de la habitación
         por_tipo = {p.tipo_habitacion_id: p for p in viaje.precios.all()}
         habitaciones = {}
-        for vh in ViajeHabitacion.objects.filter(viaje=viaje).select_related('habitacion'):
+        con_cama_extra = []
+        for vh in ViajeHabitacion.objects.filter(viaje=viaje).select_related('habitacion__tipo'):
+            if vh.habitacion.tipo.permite_cama_extra:
+                con_cama_extra.append(str(vh.habitacion_id))
             p = por_tipo.get(vh.habitacion.tipo_id)
             if p:
                 habitaciones[str(vh.habitacion_id)] = [num(p.precio_por_persona), num(p.precio_frecuente)]
@@ -204,6 +220,7 @@ class ClientesReservacionMixin:
         return {
             'viaje': [num(viaje.precio_por_persona or 0), num(viaje.precio_frecuente)],
             'habitaciones': habitaciones,
+            'cama_extra': {'costo': num(viaje.costo_cama_extra), 'habitaciones': con_cama_extra},
         }
 
     def get_context_data(self, **kwargs):

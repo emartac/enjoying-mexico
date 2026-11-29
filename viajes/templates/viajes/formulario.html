@@ -56,6 +56,9 @@
             <a href="{% url 'hoteles:tipos_lista' %}">Tipos de habitación</a> (Doble, Triple, Cuádruple…).
           </p>
           {% endif %}
+          <div class="row mt-3">
+            <div class="col-md-6">{{ form.costo_cama_extra|as_crispy_field }}</div>
+          </div>
         </div>
       </div>
 

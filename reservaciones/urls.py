@@ -11,7 +11,6 @@ urlpatterns = [
     path('<int:pk>/eliminar/', views.ReservacionDeleteView.as_view(), name='eliminar'),
     path('<int:pk>/confirmar/', views.cambiar_estado, {'nuevo_estado': 'confirmada'}, name='confirmar'),
     path('<int:pk>/cancelar/', views.cambiar_estado, {'nuevo_estado': 'cancelada'}, name='cancelar'),
-    path('<int:pk>/completar/', views.cambiar_estado, {'nuevo_estado': 'completada'}, name='completar'),
     path('<int:pk>/clientes/agregar/', views.agregar_cliente, name='agregar_cliente'),
     path('<int:pk>/clientes/<int:cr_pk>/remover/', views.remover_cliente, name='remover_cliente'),
     path('<int:pk>/clientes/<int:cr_pk>/titular/', views.marcar_titular, name='marcar_titular'),

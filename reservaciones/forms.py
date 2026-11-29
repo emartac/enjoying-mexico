@@ -10,7 +10,7 @@ from .imagenes import comprimir_comprobante
 class ReservacionForm(forms.ModelForm):
     class Meta:
         model = Reservacion
-        fields = ['viaje', 'habitacion', 'estado', 'precio_personalizado', 'notas']
+        fields = ['viaje', 'habitacion', 'camas_extra', 'estado', 'precio_personalizado', 'notas']
         widgets = {
             'notas': forms.Textarea(attrs={'rows': 3}),
         }
@@ -39,6 +39,7 @@ class ReservacionForm(forms.ModelForm):
         else:
             self.fields['habitacion'].queryset = Habitacion.objects.none()
         self.fields['habitacion'].required = False
+        self.fields['camas_extra'].required = False
         self.fields['habitacion'].empty_label = '— Sin habitación (viaje de un día) —'
 
         # Viaje de varios días: la habitación es obligatoria y se explica qué hacer
@@ -63,6 +64,7 @@ class ReservacionForm(forms.ModelForm):
                 Column('estado', css_class='col-md-4'),
             ),
             'habitacion',
+            'camas_extra',
             'precio_personalizado',
             'notas',
         )
@@ -71,6 +73,13 @@ class ReservacionForm(forms.ModelForm):
         cleaned_data = super().clean()
         habitacion = cleaned_data.get('habitacion')
         viaje = cleaned_data.get('viaje')
+        camas = cleaned_data.get('camas_extra') or 0
+        cleaned_data['camas_extra'] = camas
+        if camas:
+            if not habitacion or not habitacion.tipo.permite_cama_extra:
+                self.add_error('camas_extra', 'Solo las habitaciones que permiten cama extra (sencillas) pueden llevarla.')
+            elif viaje and viaje.costo_cama_extra is None:
+                self.add_error('camas_extra', 'Este viaje no tiene costo por cama extra. Captúralo en Editar viaje.')
         if viaje and not viaje.es_viaje_dia and not habitacion:
             self.add_error('habitacion',
                 'Este viaje dura más de un día: elige la habitación donde se hospedarán.')

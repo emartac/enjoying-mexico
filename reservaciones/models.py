@@ -27,8 +27,12 @@ class Reservacion(models.Model):
         ('pendiente', 'Pendiente'),
         ('confirmada', 'Confirmada'),
         ('cancelada', 'Cancelada'),
-        ('completada', 'Completada'),
     ]
+    AYUDA_ESTADOS = {
+        'pendiente': 'Apartada: falta confirmarla (por ejemplo, esperar el anticipo).',
+        'confirmada': 'El lugar está asegurado.',
+        'cancelada': 'Libera el lugar y ya no cuenta en cobros ni saldos.',
+    }
 
     codigo = models.CharField('Código', max_length=20, unique=True, default=_generar_codigo, editable=False)
     viaje = models.ForeignKey(Viaje, on_delete=models.PROTECT, verbose_name='Viaje', related_name='reservaciones')
@@ -36,7 +40,13 @@ class Reservacion(models.Model):
     clientes = models.ManyToManyField(Cliente, through='ClienteReservacion', verbose_name='Clientes')
     fecha_checkin = models.DateField('Fecha check-in')
     fecha_checkout = models.DateField('Fecha check-out')
-    estado = models.CharField('Estado', max_length=20, choices=ESTADOS, default='pendiente')
+    estado = models.CharField(
+        'Estado', max_length=20, choices=ESTADOS, default='pendiente',
+        help_text='Pendiente: apartada, falta confirmar · Confirmada: lugar asegurado · '
+                  'Cancelada: libera el lugar y no cuenta en cobros.')
+    camas_extra = models.PositiveSmallIntegerField(
+        'Camas extra', default=0,
+        help_text='Solo en habitaciones que permiten cama extra (sencillas). Cada una suma el costo del viaje.')
     precio_personalizado = models.DecimalField(
         'Precio personalizado (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],
@@ -94,22 +104,56 @@ class Reservacion(models.Model):
             return vh.precio_total, vh.precio_frecuente
         return (self.viaje.precio_por_persona or Decimal(0)), self.viaje.precio_frecuente
 
-    def desglose_precio(self):
-        """Renglones del cálculo: cada viajero frecuente paga el precio frecuente
-        (si el viaje o la habitación lo tiene) y los demás el regular."""
-        clientes = [cr.cliente for cr in self.clientes_reservacion.select_related('cliente')]
+    def desglose_por_cliente(self):
+        """Una fila por pasajero con su tarifa y precio.
+
+        Paga el precio frecuente quien es viajero frecuente vigente a la fecha de
+        salida de este viaje (y si el viaje tiene precio frecuente); los demás
+        pagan el regular. Sin clientes se estima una persona regular."""
         regular, frecuente = self.precios_unitarios()
-        num_frecuentes = sum(1 for c in clientes if c.viajero_frecuente) if frecuente is not None else 0
-        num_regulares = len(clientes) - num_frecuentes
-        if not clientes:
-            num_regulares = 1  # sin clientes se estima una persona
+        salida = self.viaje.fecha_salida
+        filas = []
+        for cr in self.clientes_reservacion.select_related('cliente').order_by('-es_titular', 'pk'):
+            c = cr.cliente
+            vigente = c.frecuente_vigente(salida)
+            aplica = vigente and frecuente is not None
+            filas.append({
+                'cr': cr, 'cliente': c, 'es_titular': cr.es_titular,
+                'tarifa': 'Frecuente' if aplica else 'Regular',
+                'precio': frecuente if aplica else regular,
+                # Marcado como frecuente pero ya venció para este viaje
+                'frecuente_vencido': c.viajero_frecuente and not vigente,
+            })
+        return filas
+
+    def precio_cama_extra(self):
+        """(cantidad, costo unitario) de camas extra que se cobran, o (0, 0)."""
+        from decimal import Decimal
+        costo = self.viaje.costo_cama_extra
+        if (self.camas_extra and costo is not None and self.habitacion_id
+                and self.habitacion.tipo.permite_cama_extra):
+            return self.camas_extra, costo
+        return 0, Decimal(0)
+
+    def desglose_precio(self):
+        """Renglones agrupados del cálculo (para resúmenes cortos)."""
+        filas = self.desglose_por_cliente()
         renglones = []
-        if num_regulares:
-            renglones.append({'etiqueta': 'Precio regular', 'cantidad': num_regulares,
-                              'unitario': regular, 'subtotal': regular * num_regulares})
-        if num_frecuentes:
-            renglones.append({'etiqueta': 'Viajero frecuente', 'cantidad': num_frecuentes,
-                              'unitario': frecuente, 'subtotal': frecuente * num_frecuentes})
+        if filas:
+            for tarifa, etiqueta in (('Regular', 'Precio regular'), ('Frecuente', 'Viajero frecuente')):
+                grupo = [f for f in filas if f['tarifa'] == tarifa]
+                if grupo:
+                    renglones.append({'etiqueta': etiqueta, 'cantidad': len(grupo),
+                                      'unitario': grupo[0]['precio'],
+                                      'subtotal': sum((f['precio'] for f in grupo), 0)})
+        else:
+            regular, _ = self.precios_unitarios()
+            renglones.append({'etiqueta': 'Precio regular', 'cantidad': 1,
+                              'unitario': regular, 'subtotal': regular})
+        camas, costo = self.precio_cama_extra()
+        if camas:
+            renglones.append({'etiqueta': 'Cama extra', 'cantidad': camas,
+                              'unitario': costo, 'subtotal': costo * camas})
         return renglones
 
     @property

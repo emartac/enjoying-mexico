@@ -63,6 +63,10 @@
           {% else %}
           {{ form.habitacion|as_crispy_field }}
           {% endif %}
+          <div id="caja-camas-extra" class="row" {% if not form.camas_extra.value or form.camas_extra.value == '0' or form.camas_extra.value == 0 %}{% if not form.camas_extra.errors %}style="display:none"{% endif %}{% endif %}>
+            <div class="col-md-6">{{ form.camas_extra|as_crispy_field }}</div>
+            <div class="col-md-6 small text-muted pt-md-4" id="texto-costo-cama"></div>
+          </div>
           <div class="row">
             <div class="col-md-6">{{ form.precio_personalizado|as_crispy_field }}</div>
             <div class="col-md-6">{{ form.estado|as_crispy_field }}</div>
@@ -108,6 +112,8 @@
   const contador    = document.getElementById('num-clientes');
   const selHab      = document.getElementById('id_habitacion');
   const inpPrecio   = document.getElementById('id_precio_personalizado');
+  const inpCamas    = document.getElementById('id_camas_extra');
+  const cajaCamas   = document.getElementById('caja-camas-extra');
   const viajeSelect = document.getElementById('id_viaje');
   const urlEditarCliente = '{% url "clientes:editar" 0 %}';
   const urlMarcas = '{% url "clientes:marcas" 0 %}';
@@ -138,12 +144,32 @@
     const [regular, frecuente] = hab || precios.viaje;
     const nFrec = frecuente !== null ? seleccion.filter(c => c.frecuente).length : 0;
     const nReg = seleccion.length ? seleccion.length - nFrec : 1;
-    const total = nReg * regular + nFrec * (frecuente || 0);
+    const ce = camaExtra();
+    const camas = ce.permitida && ce.costo !== null ? (parseInt(inpCamas.value, 10) || 0) : 0;
+    const total = nReg * regular + nFrec * (frecuente || 0) + camas * (ce.costo || 0);
     totalEl.textContent = dinero(total);
     const partes = [];
     if (nReg) partes.push(nReg + ' × ' + dinero(regular) + ' (regular)');
     if (nFrec) partes.push(nFrec + ' × ' + dinero(frecuente) + ' (frecuente)');
+    if (camas) partes.push(camas + ' × ' + dinero(ce.costo) + ' (cama extra)');
     desglose.textContent = partes.join(' + ') + (seleccion.length ? '' : ' · sin clientes se estima 1 persona');
+  }
+
+  // ── Cama extra: solo en habitaciones que la permiten (sencillas) ───
+  function camaExtra() {
+    const info = precios.cama_extra || { costo: null, habitaciones: [] };
+    const permitida = !!(selHab && selHab.value && info.habitaciones.includes(String(selHab.value)));
+    return { permitida: permitida, costo: info.costo };
+  }
+  function actualizarCamaExtra() {
+    if (!cajaCamas) return;
+    const ce = camaExtra();
+    cajaCamas.style.display = ce.permitida ? '' : 'none';
+    if (!ce.permitida) inpCamas.value = 0;
+    document.getElementById('texto-costo-cama').textContent = ce.permitida
+      ? (ce.costo !== null ? 'Cada cama extra cuesta ' + dinero(ce.costo) + '.'
+                           : 'Este viaje no tiene costo por cama extra; captúralo en Editar viaje.')
+      : '';
   }
 
   // ── Lista de clientes ─────────────────────────────────────────────
@@ -161,7 +187,8 @@
       li.innerHTML =
         '<div><strong>' + escHtml(c.nombre) + '</strong>' +
           (c.titular ? ' <span class="badge bg-primary">Titular</span>' : '') +
-          (c.frecuente ? ' <span class="badge bg-info text-dark">Frecuente</span>' : '') + marcasHtml(c) +
+          (c.frecuente ? ' <span class="badge bg-info text-dark">Frecuente</span>' : '') +
+          (c.frecuente_vencido ? ' <span class="badge bg-light text-muted border" title="Pasó más de un año sin viajar: paga precio regular">Frecuente vencido</span>' : '') + marcasHtml(c) +
           '<br><small class="text-muted">' + (c.email ? escHtml(c.email) : 'sin correo') + ' · ' + (c.telefono ? escHtml(c.telefono) : 'sin teléfono') + '</small>' +
           (faltan.length ? '<br><small class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Al titular le falta ' + faltan.join(' y ') +
             '. <a href="' + urlEditarCliente.replace('/0/', '/' + c.id + '/') + '" target="_blank">Completar datos</a> y vuelve a agregarlo, o elige otro titular.</small>' : '') +
@@ -228,10 +255,10 @@
     }
     if (existente) {
       // Si se volvió a agregar tras completar sus datos, refrescarlos
-      Object.assign(existente, { email: c.email, telefono: c.telefono, frecuente: !!c.frecuente,
+      Object.assign(existente, { email: c.email, telefono: c.telefono, frecuente: !!c.frecuente, frecuente_vencido: !!c.frecuente_vencido,
                                  tingo: !!c.tingo, no_deseado: !!c.no_deseado, motivo_no_deseado: c.motivo_no_deseado || '' });
     } else {
-      seleccion.push({ id: c.id, nombre: c.nombre, email: c.email, telefono: c.telefono, frecuente: !!c.frecuente,
+      seleccion.push({ id: c.id, nombre: c.nombre, email: c.email, telefono: c.telefono, frecuente: !!c.frecuente, frecuente_vencido: !!c.frecuente_vencido,
                        tingo: !!c.tingo, no_deseado: !!c.no_deseado, motivo_no_deseado: c.motivo_no_deseado || '', titular: false });
     }
     render();
@@ -257,7 +284,7 @@
   });
 
   function buscar(q) {
-    fetch('{% url "clientes:buscar" %}?q=' + encodeURIComponent(q))
+    fetch('{% url "clientes:buscar" %}?q=' + encodeURIComponent(q) + (viajeSelect && viajeSelect.value ? '&viaje=' + viajeSelect.value : ''))
       .then(r => r.json())
       .then(data => {
         if (searchInput.value.trim() !== q) return;
@@ -272,7 +299,8 @@
             b.type = 'button';
             b.className = 'list-group-item list-group-item-action py-2 small';
             b.innerHTML = '<strong>' + escHtml(c.nombre) + '</strong>' +
-              (c.frecuente ? ' <span class="badge bg-info text-dark">Frecuente</span>' : '') + marcasHtml(c) +
+              (c.frecuente ? ' <span class="badge bg-info text-dark">Frecuente</span>' : '') +
+              (c.frecuente_vencido ? ' <span class="badge bg-light text-muted border">Frecuente vencido</span>' : '') + marcasHtml(c) +
               (ya ? ' <span class="badge bg-secondary">ya agregado</span>' : '') +
               '<span class="text-muted ms-2">' + (c.email ? escHtml(c.email) : 'sin correo') + (c.telefono ? ' · ' + escHtml(c.telefono) : '') + '</span>';
             b.addEventListener('click', () => agregar(c));
@@ -329,8 +357,9 @@
       window.location.href = '?' + params.toString();
     });
   }
-  if (selHab) selHab.addEventListener('change', actualizarTotal);
+  if (selHab) selHab.addEventListener('change', function () { actualizarCamaExtra(); actualizarTotal(); });
   if (inpPrecio) inpPrecio.addEventListener('input', actualizarTotal);
+  if (inpCamas) inpCamas.addEventListener('input', actualizarTotal);
 
   // ── Registrar habitación desde la ventana emergente ──────────────
   {% if viaje_varios_dias %}
@@ -398,6 +427,10 @@
           return;
         }
         const h = data.habitacion;
+        if (h.permite_cama_extra) {
+          precios.cama_extra = precios.cama_extra || { costo: null, habitaciones: [] };
+          precios.cama_extra.habitaciones.push(String(h.id));
+        }
         if (data.precio) {
           precios.habitaciones = precios.habitaciones || {};
           precios.habitaciones[String(h.id)] = data.precio;
@@ -415,6 +448,7 @@
         selTipo.value = '';
         if (selExist) selExist.value = '';
         revisarPrecio();
+        actualizarCamaExtra();
         actualizarTotal();
         bootstrap.Modal.getInstance(document.getElementById('modalNuevaHabitacion')).hide();
       })
@@ -427,6 +461,7 @@
   })();
   {% endif %}
 
+  actualizarCamaExtra();
   render();
 })();
 </script>

@@ -33,13 +33,7 @@
       <button class="btn btn-success btn-sm" type="submit"><i class="bi bi-check-circle me-1"></i>Confirmar</button>
     </form>
     {% endif %}
-    {% if reservacion.estado == 'confirmada' %}
-    <form method="post" action="{% url 'reservaciones:completar' reservacion.pk %}" class="d-inline">
-      {% csrf_token %}
-      <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-flag me-1"></i>Completar</button>
-    </form>
-    {% endif %}
-    {% if reservacion.estado != 'cancelada' and reservacion.estado != 'completada' %}
+    {% if reservacion.estado != 'cancelada' %}
     <form method="post" action="{% url 'reservaciones:cancelar' reservacion.pk %}" class="d-inline">
       {% csrf_token %}
       <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-x-circle me-1"></i>Cancelar</button>
@@ -61,6 +55,7 @@
 <!-- Estado actual -->
 <div class="mb-3">
   <span class="badge badge-{{ reservacion.estado }} fs-6 px-3 py-2">{{ reservacion.get_estado_display }}</span>
+  <span class="small text-muted ms-2">{{ ayuda_estado }}</span>
 </div>
 
 <div class="row g-3">
@@ -84,6 +79,10 @@
           <dd class="col-sm-7">{{ reservacion.habitacion.nombre_hotel }}</dd>
           <dt class="col-sm-5">Habitación</dt>
           <dd class="col-sm-7">{{ reservacion.habitacion.tipo.nombre }} #{{ reservacion.habitacion.numero }}</dd>
+          {% if reservacion.camas_extra %}
+          <dt class="col-sm-5">Camas extra</dt>
+          <dd class="col-sm-7">{{ reservacion.camas_extra }}</dd>
+          {% endif %}
           {% else %}
           <dt class="col-sm-5">Alojamiento</dt>
           <dd class="col-sm-7"><span class="badge bg-info text-dark">Viaje de un día</span></dd>
@@ -110,27 +109,41 @@
       <div class="card-header"><i class="bi bi-cash-coin me-1"></i>Resumen financiero</div>
       <div class="card-body">
         <table class="table table-sm mb-0">
-          {% for r in desglose %}
+          <thead class="table-light">
+            <tr><th>Pasajero</th><th>Tarifa</th><th class="text-end">Precio</th></tr>
+          </thead>
+          {% for f in desglose_clientes %}
           <tr>
-            <td>{{ r.etiqueta }} <span class="text-muted">({{ r.cantidad }} × {{ r.unitario|dinero }})</span></td>
-            <td class="text-end">{{ r.subtotal|dinero }}</td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td>Precio personalizado <span class="text-muted">({{ reservacion.num_clientes }} persona(s))</span></td>
-            <td class="text-end">{{ reservacion.costo_habitacion|dinero }}</td>
+            <td>{{ f.cliente }}{% if f.es_titular %} <span class="badge bg-primary">T</span>{% endif %}</td>
+            <td class="small">
+              {{ f.tarifa }}
+              {% if f.frecuente_vencido %}<br><span class="text-muted" title="Pasó más de un año sin viajar">frecuente vencido</span>{% endif %}
+            </td>
+            <td class="text-end">{% if reservacion.precio_personalizado is None %}{{ f.precio|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
           </tr>
           {% endfor %}
+          {% if reservacion.precio_personalizado is None and camas_extra %}
+          <tr>
+            <td colspan="2">Cama extra <span class="text-muted">({{ camas_extra }} × {{ costo_cama|dinero }})</span></td>
+            <td class="text-end">{{ subtotal_camas|dinero }}</td>
+          </tr>
+          {% endif %}
+          {% if reservacion.precio_personalizado is not None %}
+          <tr>
+            <td colspan="2">Precio personalizado <span class="text-muted">(reemplaza el cálculo)</span></td>
+            <td class="text-end">{{ reservacion.precio_personalizado|dinero }}</td>
+          </tr>
+          {% endif %}
           <tr class="fw-bold">
-            <td>Total</td>
+            <td colspan="2">Total</td>
             <td class="text-end">{{ reservacion.total|dinero }}</td>
           </tr>
           <tr class="text-success">
-            <td>Total pagado</td>
+            <td colspan="2">Total pagado</td>
             <td class="text-end">{{ reservacion.total_pagado|dinero }}</td>
           </tr>
           <tr class="{% if reservacion.saldo_pendiente > 0 %}text-danger{% else %}text-success{% endif %} fw-semibold">
-            <td>Saldo pendiente</td>
+            <td colspan="2">Saldo pendiente</td>
             <td class="text-end">{{ reservacion.saldo_pendiente|dinero }}</td>
           </tr>
         </table>
@@ -151,7 +164,7 @@
           <div>
             <a href="{% url 'clientes:detalle' cr.cliente.pk %}">{{ cr.cliente }}</a>
             {% if cr.es_titular %}<span class="badge bg-primary ms-1">Titular</span>{% endif %}
-            {% if cr.cliente.viajero_frecuente %}<span class="badge bg-info text-dark ms-1">Frecuente</span>{% endif %}
+            {% if cr.cliente.viajero_frecuente %}{% if cr.cliente.pk in vencidos %}<span class="badge bg-light text-muted border ms-1" title="Pasó más de un año sin viajar: paga precio regular">Frecuente vencido</span>{% else %}<span class="badge bg-info text-dark ms-1">Frecuente</span>{% endif %}{% endif %}
             {% include 'clientes/partials/marcas.html' with c=cr.cliente %}
             <br><small class="text-muted">{{ cr.cliente.email|default:"sin correo" }}{% if cr.cliente.telefono %} · {{ cr.cliente.telefono }}{% endif %}</small>
             {% if cr.cliente.no_deseado and cr.cliente.motivo_no_deseado %}<br><small class="text-danger">{{ cr.cliente.motivo_no_deseado }}</small>{% endif %}

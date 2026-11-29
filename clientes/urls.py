@@ -13,4 +13,5 @@ urlpatterns = [
     path('<int:pk>/editar/', views.ClienteUpdateView.as_view(), name='editar'),
     path('<int:pk>/eliminar/', views.ClienteDeleteView.as_view(), name='eliminar'),
     path('<int:pk>/marcas/', views.cliente_marcas, name='marcas'),
+    path('<int:pk>/renovar-frecuente/', views.renovar_frecuente, name='renovar_frecuente'),
 ]

@@ -57,7 +57,7 @@
         <tr>
           <td>
             <a href="{% url 'clientes:detalle' cliente.pk %}">{{ cliente }}</a>
-            {% if cliente.viajero_frecuente %}<span class="badge bg-warning text-dark ms-1"><i class="bi bi-star-fill me-1"></i>Frecuente</span>{% endif %}
+            {% with ef=cliente.estado_frecuente %}{% if ef %}{% if ef.0 == 'vencido' %}<span class="badge bg-light text-muted border ms-1" title="Venció el {{ ef.1|date:'d/m/Y' }}">Frecuente vencido</span>{% else %}<span class="badge bg-warning text-dark ms-1"{% if ef.1 %} title="Vence el {{ ef.1|date:'d/m/Y' }} si no vuelve a viajar"{% endif %}><i class="bi bi-star-fill me-1"></i>Frecuente</span>{% endif %}{% endif %}{% endwith %}
             {% include 'clientes/partials/marcas.html' with c=cliente %}
           </td>
           <td>{{ cliente.email|default:"—" }}</td>

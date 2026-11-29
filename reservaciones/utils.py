@@ -100,32 +100,29 @@ def generar_pdf_reservacion(request, reservacion):
     pdf.fila_dato('Fecha regreso', reservacion.fecha_checkout.strftime('%d/%m/%Y'))
     pdf.ln(4)
 
-    # Pasajeros
-    pdf.seccion('Pasajeros')
-    pdf.tabla_encabezado(['#', 'Nombre', 'Email', 'Titular'], [10, 75, 75, 20])
-    for i, cr in enumerate(clientes_res, 1):
+    # Pasajeros y precios en una sola tabla
+    pdf.seccion('Pasajeros y precios')
+    anchos = [10, 85, 35, 50]
+    personalizado = reservacion.precio_personalizado is not None
+    pdf.tabla_encabezado(['#', 'Pasajero', 'Tarifa', 'Precio (MXN)'], anchos)
+    for i, f in enumerate(reservacion.desglose_por_cliente(), 1):
+        nombre = str(f['cliente']) + (' (titular)' if f['es_titular'] else '')
         pdf.tabla_fila([
-            i,
-            str(cr.cliente),
-            cr.cliente.email or '-',
-            'Si' if cr.es_titular else '',
-        ], [10, 75, 75, 20])
-    pdf.ln(4)
+            i, nombre, f['tarifa'],
+            '-' if personalizado else f"${f['precio']:,.2f}",
+        ], anchos)
+    camas, costo_cama = reservacion.precio_cama_extra()
+    if camas and not personalizado:
+        pdf.tabla_fila(['', f'Cama extra ({camas} x ${costo_cama:,.2f})', '', f'${camas * costo_cama:,.2f}'], anchos)
+    if personalizado:
+        pdf.tabla_fila(['', 'Precio personalizado', '', f'${reservacion.precio_personalizado:,.2f}'], anchos)
 
-    # Financiero
-    pdf.seccion('Resumen Financiero')
-    anchos_fin = [130, 50]
-    pdf.tabla_encabezado(['Concepto', 'Monto (MXN)'], anchos_fin)
-    pdf.tabla_fila([
-        f'Habitacion ({reservacion.num_clientes} persona(s))',
-        f'${reservacion.costo_habitacion}',
-    ], anchos_fin)
-
-    # Fila total en negrita
+    # Total, pagos y saldo
+    anchos_fin = [anchos[0] + anchos[1] + anchos[2], anchos[3]]
     pdf.set_font('Helvetica', 'B', 9)
     pdf.set_fill_color(248, 249, 250)
     pdf.cell(anchos_fin[0], 6, 'TOTAL', border=1, fill=True)
-    pdf.cell(anchos_fin[1], 6, f'${reservacion.total}', border=1, fill=True)
+    pdf.cell(anchos_fin[1], 6, f'${reservacion.total:,.2f}', border=1, fill=True)
     pdf.ln()
 
     for pago in pagos:
@@ -135,14 +132,14 @@ def generar_pdf_reservacion(request, reservacion):
                  f'Pago ({pago.get_metodo_display()}, {pago.fecha.strftime("%d/%m/%Y")})'
                  + (f' Ref: {pago.referencia}' if pago.referencia else ''),
                  border=1)
-        pdf.cell(anchos_fin[1], 6, f'-${pago.monto}', border=1)
+        pdf.cell(anchos_fin[1], 6, f'-${pago.monto:,.2f}', border=1)
         pdf.ln()
 
     pdf.set_font('Helvetica', 'B', 9)
     color = (220, 53, 69) if float(reservacion.saldo_pendiente) > 0 else (25, 135, 84)
     pdf.set_text_color(*color)
     pdf.cell(anchos_fin[0], 6, 'SALDO PENDIENTE', border=1)
-    pdf.cell(anchos_fin[1], 6, f'${reservacion.saldo_pendiente}', border=1)
+    pdf.cell(anchos_fin[1], 6, f'${reservacion.saldo_pendiente:,.2f}', border=1)
     pdf.ln()
     pdf.set_text_color(0, 0, 0)
 
@@ -513,12 +510,17 @@ def enviar_email_reservacion(request, reservacion):
     clientes_res = reservacion.clientes_reservacion.select_related('cliente').order_by('-es_titular')
     pagos = reservacion.pagos.order_by('fecha')
 
+    camas, costo_cama = reservacion.precio_cama_extra()
     cuerpo_html = render_to_string(
         'reservaciones/email_confirmacion.html',
         {
             'reservacion': reservacion,
             'clientes_res': clientes_res,
             'pagos': pagos,
+            'desglose_clientes': reservacion.desglose_por_cliente(),
+            'camas_extra': camas,
+            'costo_cama': costo_cama,
+            'subtotal_camas': camas * costo_cama,
         },
         request=request,
     )

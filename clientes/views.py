@@ -217,9 +217,15 @@ def cliente_buscar(request):
             Q(numero_documento__icontains=palabra)
         )
     qs = qs.order_by('apellido', 'nombre')[:10]
+    # La condición de frecuente se evalúa a la fecha de salida del viaje (si se indica)
+    from viajes.models import Viaje
+    viaje_id = request.GET.get('viaje', '')
+    viaje = Viaje.objects.filter(pk=viaje_id).first() if viaje_id.isdigit() else None
+    salida = viaje.fecha_salida if viaje else None
     return JsonResponse({'clientes': [
         {'id': c.pk, 'nombre': str(c), 'email': c.email or '', 'telefono': c.telefono or '',
-         'frecuente': c.viajero_frecuente, 'tingo': c.es_tingo,
+         'frecuente': c.frecuente_vigente(salida),
+         'frecuente_vencido': c.viajero_frecuente and not c.frecuente_vigente(salida), 'tingo': c.es_tingo,
          'no_deseado': c.no_deseado, 'motivo_no_deseado': c.motivo_no_deseado}
         for c in qs
     ]})
@@ -269,3 +275,18 @@ def cliente_marcas(request, pk):
     if not url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
         siguiente = ''
     return redirect(siguiente or 'clientes:detalle', **({} if siguiente else {'pk': pk}))
+
+
+@login_required
+def renovar_frecuente(request, pk):
+    """Vuelve a dar la condición de viajero frecuente a partir de hoy."""
+    import datetime
+    from django.contrib import messages
+    from django.shortcuts import get_object_or_404, redirect
+    cliente = get_object_or_404(Cliente, pk=pk)
+    if request.method == 'POST':
+        cliente.viajero_frecuente = True
+        cliente.frecuente_desde = datetime.date.today()
+        cliente.save(update_fields=['viajero_frecuente', 'frecuente_desde'])
+        messages.success(request, f'{cliente} vuelve a ser viajero frecuente desde hoy.')
+    return redirect('clientes:detalle', pk=pk)
