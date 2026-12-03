@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.http import HttpResponse, JsonResponse, FileResponse, Http404
 from django.template.loader import render_to_string
 from django.contrib import messages
+from django.utils import timezone
 from django.db.models.deletion import ProtectedError
 
 from django.db import transaction
@@ -580,6 +581,8 @@ def enviar_pases(request, pk):
     if request.method == 'POST':
         try:
             enviados, omitidos = enviar_pases_abordaje(request, reservacion)
+            reservacion.pases_enviados_en = timezone.now()
+            reservacion.save(update_fields=['pases_enviados_en'])
             messages.success(request, f'Pases de abordaje enviados a {enviados} viajero(s).')
             if omitidos:
                 messages.warning(request, 'Sin correo, no recibieron su pase: ' + ', '.join(str(c) for c in omitidos) + '.')
@@ -596,6 +599,8 @@ def enviar_email_confirmacion(request, pk):
     if request.method == 'POST':
         try:
             enviar_email_reservacion(request, reservacion)
+            reservacion.confirmacion_enviada_en = timezone.now()
+            reservacion.save(update_fields=['confirmacion_enviada_en'])
             messages.success(request, 'Correo de confirmación enviado.')
         except ValueError as e:
             messages.error(request, str(e))

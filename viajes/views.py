@@ -43,9 +43,15 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
         from collections import defaultdict
         ctx = super().get_context_data(**kwargs)
 
-        ctx['reservaciones'] = self.object.reservaciones.select_related(
-            'habitacion__tipo'
-        ).order_by('-creado')
+        from django.db.models import Prefetch
+        from reservaciones.resumen import anotar_finanzas
+        ctx['reservaciones'] = anotar_finanzas(list(
+            self.object.reservaciones.select_related('habitacion__tipo')
+            .prefetch_related(Prefetch(
+                'clientes_reservacion',
+                queryset=ClienteReservacion.objects.select_related('cliente').order_by('-es_titular', 'pk')))
+            .order_by('-creado')
+        ))
 
         from collections import OrderedDict
         viajeros_qs = (
@@ -177,35 +183,39 @@ class ViajeUpdateView(LoginRequiredMixin, UpdateView):
 
 
 class ViajeHabitacionesView(LoginRequiredMixin, DetailView):
+    """Una tarjeta por habitación del viaje. Si varias reservaciones comparten la
+    habitación (viajeros que viajan solos en habitación compartida), sus viajeros
+    aparecen juntos en la misma tarjeta."""
     model = Viaje
     template_name = 'viajes/habitaciones.html'
     context_object_name = 'viaje'
 
     def get_context_data(self, **kwargs):
+        from collections import OrderedDict
+        from reservaciones.models import ClienteReservacion
         ctx = super().get_context_data(**kwargs)
-        reservaciones = (
-            self.object.reservaciones
-            .exclude(estado='cancelada')
-            .exclude(habitacion__isnull=True)
-            .select_related('habitacion__tipo')
-            .prefetch_related('clientes_reservacion__cliente')
-            .order_by('habitacion__nombre_hotel', 'habitacion__numero')
-        )
-        habitaciones = []
-        for res in reservaciones:
-            ocupantes = list(res.clientes_reservacion.all())
-            capacidad = res.habitacion.tipo.capacidad
-            num_ocupantes = len(ocupantes)
-            habitaciones.append({
-                'reservacion': res,
-                'habitacion': res.habitacion,
-                'ocupantes': ocupantes,
-                'num_ocupantes': num_ocupantes,
-                'capacidad': capacidad,
-                'lugares_libres': capacidad - num_ocupantes,
-                'llena': num_ocupantes >= capacidad,
-            })
-        ctx['habitaciones'] = habitaciones
+        habitaciones = OrderedDict()
+        for vh in (self.object.viaje_habitaciones.select_related('habitacion__tipo')
+                   .order_by('habitacion__nombre_hotel', 'habitacion__numero')):
+            habitaciones[vh.habitacion_id] = {'habitacion': vh.habitacion, 'ocupantes': [], 'reservaciones': []}
+        ocupantes = (ClienteReservacion.objects
+                     .filter(reservacion__viaje=self.object, reservacion__habitacion__isnull=False)
+                     .exclude(reservacion__estado='cancelada')
+                     .select_related('cliente', 'reservacion__habitacion__tipo')
+                     .order_by('reservacion__creado', '-es_titular', 'pk'))
+        for cr in ocupantes:
+            h = cr.reservacion.habitacion
+            g = habitaciones.setdefault(h.pk, {'habitacion': h, 'ocupantes': [], 'reservaciones': []})
+            g['ocupantes'].append(cr)
+            if cr.reservacion not in g['reservaciones']:
+                g['reservaciones'].append(cr.reservacion)
+        for g in habitaciones.values():
+            g['capacidad'] = g['habitacion'].tipo.capacidad
+            g['num_ocupantes'] = len(g['ocupantes'])
+            g['lugares_libres'] = max(g['capacidad'] - g['num_ocupantes'], 0)
+            g['llena'] = g['num_ocupantes'] >= g['capacidad']
+            g['compartida'] = len(g['reservaciones']) > 1
+        ctx['habitaciones'] = list(habitaciones.values())
         return ctx
 
 
@@ -298,6 +308,9 @@ def viaje_habitacion_agregar_ajax(request, pk):
         tipo_id      = request.POST.get('tipo', '').strip()
         numero       = request.POST.get('numero', '').strip()
         num_camas    = request.POST.get('num_camas', '1').strip()
+        tamano_cama  = request.POST.get('tamano_cama', '').strip()
+        if tamano_cama not in dict(Habitacion.TAMANOS_CAMA):
+            tamano_cama = ''
         if not nombre_hotel: errors['nombre_hotel'] = 'Escribe el nombre del hotel.'
         if not tipo_id:      errors['tipo']         = 'Elige el tipo de habitación.'
         if not numero:       errors['numero']       = 'Escribe el número de habitación.'
@@ -337,6 +350,7 @@ def viaje_habitacion_agregar_ajax(request, pk):
             hab = Habitacion.objects.create(
                 nombre_hotel=nombre_hotel, tipo=tipo, numero=numero,
                 num_camas=int(num_camas) if num_camas.isdigit() else 1,
+                tamano_cama=tamano_cama,
             )
         ViajeHabitacion.objects.create(viaje=viaje, habitacion=hab)
         if not precio_existente and precio_tipo is not None:

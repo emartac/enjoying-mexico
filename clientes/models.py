@@ -71,6 +71,14 @@ class Cliente(models.Model):
             self.frecuente_desde = None
         super().save(*args, **kwargs)
 
+    def ultimo_viaje(self):
+        """Último viaje (no cancelado) que ya salió, o None."""
+        from viajes.models import Viaje
+        ids = (self.clientereservacion_set.exclude(reservacion__estado='cancelada')
+               .values_list('reservacion__viaje_id', flat=True))
+        return (Viaje.objects.filter(pk__in=ids, fecha_salida__lte=datetime.date.today())
+                .order_by('-fecha_salida').first())
+
     # ── Viajero frecuente: vence si pasa más de un año sin viajar ──────────
     def _viajes_hasta(self, fecha):
         """[(salida, regreso)] de sus viajes no cancelados que terminaron antes de `fecha`,

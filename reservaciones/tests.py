@@ -125,7 +125,7 @@ class DesgloseYCamaExtraTests(TestCase):
         self.assertEqual(res.total, Decimal('4200') + Decimal('4500') + Decimal('500'))
         self.client.post(reverse('reservaciones:enviar_pases', args=[res.pk]))
         self.assertEqual(len(mail.outbox), 2)
-        self.assertIn('<strong>Camas:</strong> 1 + 1 extra', mail.outbox[0].body)
+        self.assertIn('<strong>Camas:</strong> 1 cama + 1 extra', mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
 
     def _form(self, **datos):
@@ -238,6 +238,81 @@ class ReservarDesdeClienteTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertTrue(any('elige la habitación' in e for e in r.json()['errores']))
         self.assertFalse(Reservacion.objects.exists())
+
+
+class CambiosSolicitadosTests(TestCase):
+    """Los 5 cambios del documento de solicitudes."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        hoy = datetime.date.today()
+        self.doble = TipoHabitacion.objects.create(nombre='Doble Estándar', capacidad=2)
+        self.viaje = crear_viaje(hoy + datetime.timedelta(days=2), hoy + datetime.timedelta(days=4),
+                                 nombre='Zacatecas Navideño')
+        ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=self.doble,
+                                             precio_por_persona=4500, precio_frecuente=4200)
+        self.hab = Habitacion.objects.create(nombre_hotel='Mesón de la Merced', tipo=self.doble,
+                                             numero='5', num_camas=1, tamano_cama='matrimonial')
+        ViajeHabitacion.objects.create(viaje=self.viaje, habitacion=self.hab)
+        self.ana = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='a@x.com', telefono='1')
+        self.ale = Cliente.objects.create(nombre='Ale', apellido='Ruiz', email='b@x.com', telefono='2')
+
+    def test_1_busqueda_muestra_ultimo_viaje(self):
+        pasado = crear_viaje(D(2025, 10, 25), D(2025, 10, 25), nombre='Monarcas y Azufres')
+        reservar(pasado, self.ana)
+        reservar(self.viaje, self.ana, habitacion=self.hab)  # futuro: no es "último viaje"
+        d = self.client.get(reverse('clientes:buscar'), {'q': 'Ana'}).json()
+        self.assertEqual(d['clientes'][0]['ultimo_viaje'], 'Monarcas y Azufres · 25/10/2025')
+        d = self.client.get(reverse('clientes:buscar'), {'q': 'Ale'}).json()
+        self.assertEqual(d['clientes'][0]['ultimo_viaje'], '')
+
+    def test_2_confirmacion_y_pase_muestran_camas(self):
+        self.assertEqual(self.hab.descripcion_camas, '1 cama matrimonial')
+        self.hab.num_camas, self.hab.tamano_cama = 2, 'individual'
+        self.assertEqual(self.hab.descripcion_camas, '2 camas individuales')
+        self.hab.num_camas, self.hab.tamano_cama = 1, 'matrimonial'
+        res = reservar(self.viaje, self.ana, habitacion=self.hab)
+        self.client.post(reverse('reservaciones:enviar_email', args=[res.pk]))
+        self.assertIn('1 cama matrimonial', mail.outbox[0].body)
+        self.client.post(reverse('reservaciones:enviar_pases', args=[res.pk]))
+        self.assertIn('<strong>Camas:</strong> 1 cama matrimonial', mail.outbox[1].body)
+
+    def test_3_tablero_muestra_saldo_del_viaje(self):
+        res = reservar(self.viaje, self.ana, habitacion=self.hab)
+        res.pagos.create(monto=1000, fecha=datetime.date.today(), metodo='efectivo')
+        html = self.client.get(reverse('home')).content.decode()
+        self.assertIn('Saldo pendiente', html)
+        self.assertIn('$3,500.00', html)  # 4,500 - 1,000
+        self.assertIn('$4,200.00', html)  # los precios siguen
+
+    def test_4_reservaciones_del_viaje_con_envios_saldo_y_viajeros(self):
+        res = reservar(self.viaje, self.ana, self.ale, habitacion=self.hab)
+        url = reverse('viajes:detalle', args=[self.viaje.pk])
+        html = self.client.get(url).content.decode()
+        self.assertIn('Confirmación no enviada', html)
+        self.assertIn('Pases no enviados', html)
+        self.assertIn('Doble Estándar #5', html)
+        self.assertIn('Ale Ruiz', html)
+        self.assertIn('$9,000.00', html)
+        self.client.post(reverse('reservaciones:enviar_email', args=[res.pk]))
+        self.client.post(reverse('reservaciones:enviar_pases', args=[res.pk]))
+        res.refresh_from_db()
+        self.assertIsNotNone(res.confirmacion_enviada_en)
+        self.assertIsNotNone(res.pases_enviados_en)
+        html = self.client.get(url).content.decode()
+        self.assertIn('Confirmación enviada el', html)
+        self.assertIn('Pases enviados el', html)
+
+    def test_5_habitacion_compartida_muestra_a_los_dos_viajeros(self):
+        r1 = reservar(self.viaje, self.ana, habitacion=self.hab)
+        # La lista de habitaciones avisa que la Hab. 5 tiene un lugar libre
+        r = self.client.get(reverse('reservaciones:crear'), {'viaje': self.viaje.pk})
+        self.assertContains(r, 'compartida: 1 de 2 libre')
+        r2 = reservar(self.viaje, self.ale, habitacion=self.hab)
+        html = self.client.get(reverse('viajes:habitaciones', args=[self.viaje.pk])).content.decode()
+        self.assertEqual(html.count('Hab. 5 — Doble Estándar'), 1)  # una sola tarjeta
+        for texto in ('Ana Pérez', 'Ale Ruiz', r1.codigo, r2.codigo, 'Compartida', 'Llena'):
+            self.assertIn(texto, html)
 
 
 class TableroTests(TestCase):

@@ -208,6 +208,11 @@ def carga_masiva(request):
     })
 
 
+def _texto_ultimo_viaje(cliente):
+    v = cliente.ultimo_viaje()
+    return f'{v.nombre} · {v.fecha_salida:%d/%m/%Y}' if v else ''
+
+
 @login_required
 def cliente_buscar(request):
     q = request.GET.get('q', '').strip()
@@ -230,7 +235,8 @@ def cliente_buscar(request):
     return JsonResponse({'clientes': [
         {'id': c.pk, 'nombre': str(c), 'email': c.email or '', 'telefono': c.telefono or '',
          'frecuente': c.frecuente_vigente(salida),
-         'frecuente_vencido': c.viajero_frecuente and not c.frecuente_vigente(salida), 'tingo': c.es_tingo,
+         'frecuente_vencido': c.viajero_frecuente and not c.frecuente_vigente(salida),
+         'ultimo_viaje': _texto_ultimo_viaje(c), 'tingo': c.es_tingo,
          'no_deseado': c.no_deseado, 'motivo_no_deseado': c.motivo_no_deseado}
         for c in qs
     ]})

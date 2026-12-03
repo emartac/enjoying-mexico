@@ -26,14 +26,29 @@ class ReservacionForm(forms.ModelForm):
             from viajes.models import ViajeHabitacionPrecio
             precios = {p.tipo_habitacion_id: p for p in
                        ViajeHabitacionPrecio.objects.filter(viaje_id=self._viaje_id)}
+            # Lugares ocupados por otras reservaciones (habitaciones compartidas)
+            from django.db.models import Count
+            ocupados_qs = (ClienteReservacion.objects
+                           .filter(reservacion__viaje_id=self._viaje_id, reservacion__habitacion__isnull=False)
+                           .exclude(reservacion__estado='cancelada'))
+            if self.instance.pk:
+                ocupados_qs = ocupados_qs.exclude(reservacion_id=self.instance.pk)
+            ocupados = dict(ocupados_qs.values_list('reservacion__habitacion_id')
+                            .annotate(n=Count('pk')).values_list('reservacion__habitacion_id', 'n'))
 
             def etiqueta(h):
-                texto = str(h)
+                texto = f'{h} · {h.descripcion_camas}'
                 p = precios.get(h.tipo_id)
                 if p:
                     texto += f' — ${p.precio_por_persona:,.2f} p/p'
                     if p.precio_frecuente is not None:
                         texto += f' (frecuente ${p.precio_frecuente:,.2f})'
+                n = ocupados.get(h.pk, 0)
+                libres = h.tipo.capacidad - n
+                if n and libres > 0:
+                    texto += f' · compartida: {libres} de {h.tipo.capacidad} libre'
+                elif libres <= 0:
+                    texto += ' · LLENA'
                 return texto
             self.fields['habitacion'].label_from_instance = etiqueta
         else:

@@ -62,6 +62,8 @@ def tablero(request):
     for v in proximos:
         v.viajeros, v.cupo = ocupacion_viaje(v)
         v.dias_faltan = (v.fecha_salida - hoy).days
+        v.saldo_pendiente = sum((r.fin_saldo for r in anotar_finanzas(list(v.reservaciones.exclude(estado='cancelada')))),
+                                Decimal(0))
         # Precio normal y de viajero frecuente (por persona)
         if v.es_viaje_dia:
             v.lista_precios = [('Por persona', v.precio_por_persona, v.precio_frecuente)] if v.precio_por_persona else []

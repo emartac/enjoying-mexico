@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load formato %}
 {% block titulo %}{{ viaje.nombre }}{% endblock %}
 {% block breadcrumb %}<nav aria-label="breadcrumb"><ol class="breadcrumb mb-3"><li class="breadcrumb-item"><a href="{% url 'home' %}">Inicio</a></li><li class="breadcrumb-item"><a href="{% url 'viajes:lista' %}">Viajes</a></li><li class="breadcrumb-item active">{{ viaje.destino }}</li></ol></nav>{% endblock %}
 
@@ -88,22 +89,47 @@
         </a>
       </div>
       <div class="table-responsive">
-        <table class="table table-sm table-hover mb-0">
+        <style>
+          .tabla-reservaciones-viaje tbody tr:first-child td { border-bottom: 0; }
+          .tabla-reservaciones-viaje tbody + tbody { border-top: 1px solid var(--bs-border-color); }
+        </style>
+        <table class="table table-sm mb-0 align-middle tabla-reservaciones-viaje">
           <thead class="table-light">
-            <tr><th>Código</th><th>Hotel / Habitación</th><th>Estado</th></tr>
-          </thead>
-          <tbody>
-            {% for res in reservaciones %}
             <tr>
-              <td><a href="{% url 'reservaciones:detalle' res.pk %}">{{ res.codigo }}</a></td>
-              <td>{% if res.habitacion %}{{ res.habitacion.nombre_hotel }} — {{ res.habitacion.tipo.nombre }} #{{ res.habitacion.numero }}{% else %}<span class="text-muted">Viaje de un día</span>{% endif %}</td>
-              <td><span class="badge badge-{{ res.estado }}">{{ res.get_estado_display }}</span></td>
+              <th>Código</th><th>Habitación</th>
+              <th class="text-center">Reserva</th><th class="text-center">Pases</th>
+              <th class="text-end">Saldo</th>
             </tr>
-            {% empty %}
-            <tr><td colspan="3" class="text-center text-muted py-3">Sin reservaciones aún.</td></tr>
-            {% endfor %}
+          </thead>
+          {% for res in reservaciones %}
+          <tbody class="{% if res.estado == 'cancelada' %}text-muted{% endif %}">
+            <tr>
+              <td class="text-nowrap">
+                <a href="{% url 'reservaciones:detalle' res.pk %}">{{ res.codigo }}</a>
+                <span class="badge badge-{{ res.estado }} ms-1">{{ res.get_estado_display }}</span>
+              </td>
+              <td class="small">{% if res.habitacion %}{{ res.habitacion.tipo.nombre }} #{{ res.habitacion.numero }}<br><span class="text-muted">{{ res.habitacion.descripcion_camas }}{% if res.camas_extra %} + {{ res.camas_extra }} extra{% endif %}</span>{% else %}<span class="text-muted">Viaje de un día</span>{% endif %}</td>
+              <td class="text-center">
+                {% if res.confirmacion_enviada_en %}<i class="bi bi-check-circle-fill text-success fs-5" title="Confirmación enviada el {{ res.confirmacion_enviada_en|date:'d/m/Y H:i' }}"></i><span class="visually-hidden">Enviada</span>
+                {% else %}<i class="bi bi-circle text-secondary fs-5" title="Confirmación no enviada"></i><span class="visually-hidden">No enviada</span>{% endif %}
+              </td>
+              <td class="text-center">
+                {% if res.pases_enviados_en %}<i class="bi bi-check-circle-fill text-success fs-5" title="Pases enviados el {{ res.pases_enviados_en|date:'d/m/Y H:i' }}"></i><span class="visually-hidden">Enviados</span>
+                {% else %}<i class="bi bi-circle text-secondary fs-5" title="Pases no enviados"></i><span class="visually-hidden">No enviados</span>{% endif %}
+              </td>
+              <td class="text-end text-nowrap fw-semibold {% if res.fin_saldo > 0 %}text-danger{% else %}text-success{% endif %}">{{ res.fin_saldo|dinero }}</td>
+            </tr>
+            <tr class="fila-viajeros">
+              <td colspan="5" class="pt-0 pb-2 small">
+                {% for cr in res.clientes_reservacion.all %}<span class="me-3 text-nowrap"><i class="bi bi-person me-1 text-muted"></i>{{ cr.cliente }}{% if cr.es_titular %} <span class="badge bg-primary">T</span>{% endif %}</span>{% empty %}<span class="text-muted">Sin viajeros</span>{% endfor %}
+              </td>
+            </tr>
           </tbody>
+          {% empty %}
+          <tbody><tr><td colspan="5" class="text-center text-muted py-3">Sin reservaciones aún.</td></tr></tbody>
+          {% endfor %}
         </table>
+        <div class="small text-muted px-2 py-1 border-top"><i class="bi bi-check-circle-fill text-success me-1"></i>enviado · <i class="bi bi-circle text-secondary mx-1"></i>pendiente de enviar. Pasa el cursor para ver la fecha.</div>
       </div>
     </div>
   </div>
@@ -198,7 +224,7 @@
         <tr>
           <td class="ps-3">{{ vh.habitacion.nombre_hotel }} #{{ vh.habitacion.numero }}</td>
           <td class="text-muted small">{{ vh.habitacion.tipo.nombre }}</td>
-          <td class="text-muted small">{{ vh.habitacion.num_camas }}</td>
+          <td class="text-muted small">{{ vh.habitacion.descripcion_camas }}</td>
           <td class="text-end">
             <a href="{% url 'viajes:habitacion_editar' viaje.pk vh.pk %}" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-1"><i class="bi bi-pencil"></i></a>
             <form method="post" action="{% url 'viajes:habitacion_quitar' viaje.pk vh.pk %}" class="d-inline" onsubmit="return confirm('¿Quitar habitación del viaje?')">
@@ -276,6 +302,10 @@
               <label class="form-label small mb-1">Camas</label>
               <input type="number" class="form-control form-control-sm" id="hab-camas" value="1" min="1">
             </div>
+            <div class="col-8">
+              <label class="form-label small mb-1" for="hab-tamano">Tamaño de cama</label>
+              <select class="form-select form-select-sm" id="hab-tamano"><option value="">—</option><option value="individual">Individual</option><option value="matrimonial">Matrimonial</option><option value="queen">Queen</option><option value="king">King</option></select>
+            </div>
           </div>
         </div>
 
@@ -323,6 +353,7 @@
       params.tipo         = document.getElementById('hab-tipo').value;
       params.numero       = document.getElementById('hab-numero').value.trim();
       params.num_camas    = document.getElementById('hab-camas').value;
+      params.tamano_cama  = document.getElementById('hab-tamano').value;
     }
     fetch('{% url "viajes:habitacion_agregar_ajax" viaje.pk %}', {
       method: 'POST',

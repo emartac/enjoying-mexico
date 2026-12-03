@@ -28,7 +28,7 @@ class TipoHabitacionForm(forms.ModelForm):
 class HabitacionForm(forms.ModelForm):
     class Meta:
         model = Habitacion
-        fields = ['nombre_hotel', 'tipo', 'numero', 'num_camas', 'descripcion', 'disponible']
+        fields = ['nombre_hotel', 'tipo', 'numero', 'num_camas', 'tamano_cama', 'descripcion', 'disponible']
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }
@@ -42,9 +42,10 @@ class HabitacionForm(forms.ModelForm):
                 Column('tipo', css_class='col-md-6'),
             ),
             Row(
-                Column('numero', css_class='col-md-4'),
-                Column('num_camas', css_class='col-md-4'),
-                Column('disponible', css_class='col-md-4 d-flex align-items-center pt-3'),
+                Column('numero', css_class='col-md-3'),
+                Column('num_camas', css_class='col-md-3'),
+                Column('tamano_cama', css_class='col-md-3'),
+                Column('disponible', css_class='col-md-3 d-flex align-items-center pt-3'),
             ),
             'descripcion',
             ButtonHolder(Submit('submit', 'Guardar habitación', css_class='btn btn-primary')),

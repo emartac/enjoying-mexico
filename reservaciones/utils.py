@@ -95,6 +95,10 @@ def generar_pdf_reservacion(request, reservacion):
     if reservacion.habitacion:
         pdf.fila_dato('Hotel', reservacion.habitacion.nombre_hotel)
         pdf.fila_dato('Habitación', f'{reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}')
+        camas = reservacion.habitacion.descripcion_camas
+        if reservacion.camas_extra:
+            camas += f' + {reservacion.camas_extra} cama(s) extra'
+        pdf.fila_dato('Camas', camas)
         pdf.fila_dato('Capacidad', f'{reservacion.habitacion.tipo.capacidad} persona(s)')
     else:
         pdf.fila_dato('Alojamiento', 'Viaje de un día (sin hospedaje)')
@@ -372,7 +376,7 @@ class PDFPaseAbordaje(FPDF):
         # Alojamiento + QR
         if res.habitacion:
             hab = res.habitacion
-            camas = f'{hab.num_camas} cama' + ('s' if hab.num_camas != 1 else '')
+            camas = hab.descripcion_camas
             if res.camas_extra:
                 camas += f' + {res.camas_extra} extra'
             alojamiento = f'{hab.tipo.nombre} con {camas}\n{hab.nombre_hotel}'.upper()
@@ -463,7 +467,7 @@ def enviar_pases_abordaje(request, reservacion):
             bloque_alojamiento = (
                 f'<p><strong>Hotel:</strong> {reservacion.habitacion.nombre_hotel}<br>'
                 f'<strong>Tipo:</strong> {reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}<br>'
-                f'<strong>Camas:</strong> {reservacion.habitacion.num_camas}'
+                f'<strong>Camas:</strong> {reservacion.habitacion.descripcion_camas}'
                 + (f' + {reservacion.camas_extra} extra'
                    if reservacion.camas_extra else '')
                 + '</p>'

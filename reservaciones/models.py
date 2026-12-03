@@ -57,6 +57,8 @@ class Reservacion(models.Model):
         help_text='Si se llena, este monto reemplaza el cálculo automático.',
     )
     notas = models.TextField('Notas internas', blank=True)
+    confirmacion_enviada_en = models.DateTimeField('Confirmación enviada', null=True, blank=True, editable=False)
+    pases_enviados_en = models.DateTimeField('Pases enviados', null=True, blank=True, editable=False)
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True)
 

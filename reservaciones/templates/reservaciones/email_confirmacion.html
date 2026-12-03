@@ -30,6 +30,7 @@
         {% if reservacion.habitacion %}
         <tr><td style="color:#666;width:40%">Hotel</td><td><strong>{{ reservacion.habitacion.nombre_hotel }}</strong></td></tr>
         <tr><td style="color:#666">Habitación</td><td>{{ reservacion.habitacion.tipo.nombre }} N° {{ reservacion.habitacion.numero }}</td></tr>
+        <tr><td style="color:#666">Camas</td><td>{{ reservacion.habitacion.descripcion_camas }}{% if reservacion.camas_extra %} + {{ reservacion.camas_extra }} cama(s) extra{% endif %}</td></tr>
         {% else %}
         <tr><td style="color:#666;width:40%">Alojamiento</td><td><strong>Viaje de un día</strong></td></tr>
         {% endif %}

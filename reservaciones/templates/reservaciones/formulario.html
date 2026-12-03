@@ -298,7 +298,8 @@
               (c.frecuente ? ' <span class="badge bg-info text-dark">Frecuente</span>' : '') +
               (c.frecuente_vencido ? ' <span class="badge bg-light text-muted border">Frecuente vencido</span>' : '') + marcasHtml(c) +
               (ya ? ' <span class="badge bg-secondary">ya agregado</span>' : '') +
-              '<span class="text-muted ms-2">' + (c.email ? escHtml(c.email) : 'sin correo') + (c.telefono ? ' · ' + escHtml(c.telefono) : '') + '</span>';
+              '<span class="text-muted ms-2">' + (c.email ? escHtml(c.email) : 'sin correo') + (c.telefono ? ' · ' + escHtml(c.telefono) : '') + '</span>' +
+              '<div class="text-muted"><i class="bi bi-clock-history me-1"></i>' + (c.ultimo_viaje ? 'Último viaje: ' + escHtml(c.ultimo_viaje) : 'Sin viajes anteriores') + '</div>';
             b.addEventListener('click', () => agregar(c));
             resultsBox.appendChild(b);
           });
@@ -401,6 +402,7 @@
         params.numero = document.getElementById('nh-numero').value.trim();
         params.tipo = selTipo.value;
         params.num_camas = document.getElementById('nh-camas').value;
+        params.tamano_cama = document.getElementById('nh-tamano').value;
       } else {
         params.habitacion_id = selExist ? selExist.value : '';
       }
@@ -437,7 +439,7 @@
         const aviso = document.getElementById('id_habitacion_helptext');
         if (aviso) aviso.remove();
         if (selExist) { const o = selExist.querySelector('option[value="' + h.id + '"]'); if (o) o.remove(); }
-        ['nh-hotel', 'nh-numero', 'nh-precio-normal', 'nh-precio-frecuente'].forEach(id => document.getElementById(id).value = '');
+        ['nh-hotel', 'nh-numero', 'nh-tamano', 'nh-precio-normal', 'nh-precio-frecuente'].forEach(id => document.getElementById(id).value = '');
         selTipo.value = '';
         if (selExist) selExist.value = '';
         revisarPrecio();

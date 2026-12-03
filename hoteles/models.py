@@ -17,10 +17,18 @@ class TipoHabitacion(models.Model):
 
 
 class Habitacion(models.Model):
+    TAMANOS_CAMA = [
+        ('individual', 'Individual'),
+        ('matrimonial', 'Matrimonial'),
+        ('queen', 'Queen'),
+        ('king', 'King'),
+    ]
+
     nombre_hotel = models.CharField('Hotel', max_length=200)
     tipo = models.ForeignKey(TipoHabitacion, on_delete=models.PROTECT, verbose_name='Tipo de habitación')
     numero = models.CharField('Número / Identificador', max_length=20)
     num_camas = models.PositiveIntegerField('Número de camas', default=1)
+    tamano_cama = models.CharField('Tamaño de cama', max_length=20, choices=TAMANOS_CAMA, blank=True)
     descripcion = models.TextField('Descripción adicional', blank=True)
     disponible = models.BooleanField('Disponible', default=True)
 
@@ -31,3 +39,20 @@ class Habitacion(models.Model):
 
     def __str__(self):
         return f'Hab. {self.numero} — {self.tipo.nombre} | {self.nombre_hotel}'
+
+    @property
+    def descripcion_camas(self):
+        """Ej. '1 cama matrimonial', '2 camas individuales', '1 cama'."""
+        n = self.num_camas
+        texto = f'{n} cama' + ('s' if n != 1 else '')
+        if self.tamano_cama:
+            tamano = self.get_tamano_cama_display().lower()
+            if n != 1 and tamano in ('individual', 'matrimonial'):
+                tamano += 'es'
+            texto += f' {tamano}'
+        return texto
+
+    @property
+    def descripcion_alojamiento(self):
+        """Ej. 'Doble Estándar · 1 cama matrimonial'."""
+        return f'{self.tipo.nombre} · {self.descripcion_camas}'

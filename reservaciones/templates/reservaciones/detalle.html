@@ -376,7 +376,8 @@ document.querySelectorAll('form.form-no-deseado').forEach(function (f) {
               + (c.tingo ? ' <span class="badge badge-tingo">Tingo</span>' : '')
               + (c.no_deseado ? ' <span class="badge bg-danger">No deseado</span>' : '')
               + '<span class="text-muted ms-2">' + escHtml(c.email || 'sin correo')
-              + (c.telefono ? ' · ' + escHtml(c.telefono) : '') + '</span>';
+              + (c.telefono ? ' · ' + escHtml(c.telefono) : '') + '</span>'
+              + '<div class="text-muted"><i class="bi bi-clock-history me-1"></i>' + (c.ultimo_viaje ? 'Último viaje: ' + escHtml(c.ultimo_viaje) : 'Sin viajes anteriores') + '</div>';
             btn.addEventListener('click', () => elegir(c));
             resultsBox.appendChild(btn);
           });
