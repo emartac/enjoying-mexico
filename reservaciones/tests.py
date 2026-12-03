@@ -283,7 +283,9 @@ class CambiosSolicitadosTests(TestCase):
         html = self.client.get(reverse('home')).content.decode()
         self.assertIn('Saldo pendiente', html)
         self.assertIn('$3,500.00', html)  # 4,500 - 1,000
-        self.assertIn('$4,200.00', html)  # los precios siguen
+        self.assertIn('$4,200.00', html)  # los precios siguen, dentro de la ventana
+        self.assertIn('btn-ver-precios', html)
+        self.assertIn('modalPreciosViaje', html)
 
     def test_4_reservaciones_del_viaje_con_envios_saldo_y_viajeros(self):
         res = reservar(self.viaje, self.ana, self.ale, habitacion=self.hab)

@@ -77,16 +77,28 @@
                 <div class="fw-semibold {% if v.saldo_pendiente > 0 %}text-danger{% else %}text-success{% endif %}">{{ v.saldo_pendiente|dinero }}</div>
               </div>
               {% if v.lista_precios %}
-              <table class="tabla-precios">
-                <tr class="text-muted"><td></td><td class="text-end">Precio</td><td class="text-end">Frecuente</td></tr>
-                {% for nombre, precio, frecuente in v.lista_precios %}
-                <tr>
-                  <td class="text-muted pe-2">{{ nombre }}</td>
-                  <td class="text-end fw-semibold">{{ precio|dinero }}</td>
-                  <td class="text-end ps-2">{% if frecuente is not None %}{{ frecuente|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-                </tr>
-                {% endfor %}
-              </table>
+              <button type="button" class="btn btn-outline-secondary btn-sm py-0 btn-ver-precios"
+                      data-bs-toggle="modal" data-bs-target="#modalPreciosViaje"
+                      data-viaje="{{ v.nombre }}" data-precios="precios-viaje-{{ v.pk }}">
+                <i class="bi bi-tags me-1"></i>Precios
+              </button>
+              {# Contenido de la ventana de precios de este viaje #}
+              <template id="precios-viaje-{{ v.pk }}">
+                <table class="table table-sm mb-0 tabla-precios-modal">
+                  <thead><tr><th></th><th class="text-end">Precio</th><th class="text-end">Frecuente</th></tr></thead>
+                  <tbody>
+                  {% for nombre, precio, frecuente in v.lista_precios %}
+                  <tr>
+                    <td>{{ nombre }}</td>
+                    <td class="text-end fw-semibold">{{ precio|dinero }}</td>
+                    <td class="text-end">{% if frecuente is not None %}{{ frecuente|dinero }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                  </tr>
+                  {% endfor %}
+                  </tbody>
+                </table>
+                <p class="small text-muted mt-2 mb-0">Precios por persona.{% if v.costo_cama_extra is not None %} Cama extra: {{ v.costo_cama_extra|dinero }} por reservación.{% endif %}</p>
+                <a href="{% url 'viajes:editar' v.pk %}" class="small">Cambiar precios</a>
+              </template>
               {% else %}
               <a href="{% url 'viajes:editar' v.pk %}" class="text-danger">Sin precio · capturar</a>
               {% endif %}
@@ -217,6 +229,29 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- Ventana: precios del viaje (Próximas salidas) -->
+<div class="modal fade" id="modalPreciosViaje" tabindex="-1" aria-labelledby="modalPreciosViajeLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalPreciosViajeLabel"><i class="bi bi-tags me-1"></i>Precios</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body" id="modalPreciosViajeCuerpo"></div>
+    </div>
+  </div>
+</div>
+<script>
+  // Llena la ventana de precios con los del viaje cuyo botón se pulsó
+  document.getElementById('modalPreciosViaje').addEventListener('show.bs.modal', function (e) {
+    const btn = e.relatedTarget;
+    if (!btn) return;
+    document.getElementById('modalPreciosViajeLabel').textContent = 'Precios · ' + btn.dataset.viaje;
+    const plantilla = document.getElementById(btn.dataset.precios);
+    const cuerpo = document.getElementById('modalPreciosViajeCuerpo');
+    cuerpo.replaceChildren(plantilla.content.cloneNode(true));
+  });
+</script>
 <script>
 (function () {
   const input = document.getElementById('buscador-tablero');
