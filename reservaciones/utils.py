@@ -423,6 +423,10 @@ def generar_pase_abordaje(reservacion, cr):
 
 
 def enviar_pases_abordaje(request, reservacion):
+    """Envía a cada viajero con correo su propio pase.
+
+    Devuelve (enviados, fallidos, omitidos): clientes a los que se envió,
+    [(cliente, error)] de los que fallaron y clientes sin correo."""
     clientes_res = list(
         reservacion.clientes_reservacion
         .select_related('cliente')
@@ -438,83 +442,90 @@ def enviar_pases_abordaje(request, reservacion):
     viaje = reservacion.viaje
     puntos = list(viaje.puntos_abordaje.order_by('hora_abordaje'))
 
+    enviados, fallidos = [], []
     for cr in clientes_res:
-        pdf_bytes = generar_pase_abordaje(reservacion, cr)
+        try:
+            pdf_bytes = generar_pase_abordaje(reservacion, cr)
 
-        if puntos:
-            filas_puntos = ''.join(
-                f'<tr>'
-                f'<td style="padding:5px 8px;border:1px solid #dee2e6">{p.punto}</td>'
-                f'<td style="padding:5px 8px;border:1px solid #dee2e6;text-align:center">{p.hora_abordaje.strftime("%H:%M")}</td>'
-                f'<td style="padding:5px 8px;border:1px solid #dee2e6;text-align:center">{p.hora_salida.strftime("%H:%M")}</td>'
-                f'</tr>'
-                for p in puntos
+            if puntos:
+                filas_puntos = ''.join(
+                    f'<tr>'
+                    f'<td style="padding:5px 8px;border:1px solid #dee2e6">{p.punto}</td>'
+                    f'<td style="padding:5px 8px;border:1px solid #dee2e6;text-align:center">{p.hora_abordaje.strftime("%H:%M")}</td>'
+                    f'<td style="padding:5px 8px;border:1px solid #dee2e6;text-align:center">{p.hora_salida.strftime("%H:%M")}</td>'
+                    f'</tr>'
+                    for p in puntos
+                )
+                bloque_puntos = f'''
+                <h3 style="color:#C94488;margin-bottom:6px">Puntos de Abordaje</h3>
+                <table style="border-collapse:collapse;width:100%;margin-bottom:16px">
+                  <thead><tr style="background:#e9ecef">
+                    <th style="padding:5px 8px;border:1px solid #dee2e6;text-align:left">Punto</th>
+                    <th style="padding:5px 8px;border:1px solid #dee2e6">Hora abordaje</th>
+                    <th style="padding:5px 8px;border:1px solid #dee2e6">Hora salida</th>
+                  </tr></thead>
+                  <tbody>{filas_puntos}</tbody>
+                </table>'''
+            else:
+                bloque_puntos = '<p style="color:#6c757d">Sin puntos de abordaje registrados.</p>'
+
+            if reservacion.habitacion:
+                bloque_alojamiento = (
+                    f'<p><strong>Hotel:</strong> {reservacion.habitacion.nombre_hotel}<br>'
+                    f'<strong>Tipo:</strong> {reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}<br>'
+                    f'<strong>Camas:</strong> {reservacion.habitacion.descripcion_camas}'
+                    + (f' + {reservacion.camas_extra} extra'
+                       if reservacion.camas_extra else '')
+                    + '</p>'
+                )
+            else:
+                bloque_alojamiento = '<p>Viaje de un día (sin hospedaje)</p>'
+
+            cuerpo = f'''<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
+              <div style="background:#C94488;color:white;padding:20px 24px;border-radius:4px 4px 0 0">
+                <h1 style="margin:0;font-size:22px">Pase de Abordaje</h1>
+                <p style="margin:6px 0 0;font-size:13px">{viaje.nombre} &mdash; {reservacion.codigo}</p>
+              </div>
+              <div style="padding:20px 24px;border:1px solid #dee2e6;border-top:none">
+                <h2 style="color:#C94488">Hola, {cr.cliente.nombre}!</h2>
+                <p>Adjunto encontrarás tu pase de abordaje para el viaje. Aquí un resumen:</p>
+                <h3 style="color:#C94488;margin-bottom:6px">Información del Viaje</h3>
+                <p><strong>Destino:</strong> {viaje.destino}<br>
+                   <strong>Salida:</strong> {viaje.fecha_salida.strftime("%d/%m/%Y")}<br>
+                   <strong>Regreso:</strong> {viaje.fecha_regreso.strftime("%d/%m/%Y")}</p>
+                {bloque_puntos}
+                <h3 style="color:#C94488;margin-bottom:6px">Alojamiento</h3>
+                {bloque_alojamiento}
+              </div>
+              <div style="background:#f8f9fa;padding:10px 24px;font-size:11px;color:#6c757d;text-align:center;border:1px solid #dee2e6;border-top:none;border-radius:0 0 4px 4px">
+                Enjoying Mexico — Sistema de Reservaciones
+              </div>
+            </div>'''
+
+            msg = EmailMessage(
+                subject=f'Pase de abordaje — {viaje.nombre} — {cr.cliente}',
+                body=cuerpo,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[cr.cliente.email],
             )
-            bloque_puntos = f'''
-            <h3 style="color:#C94488;margin-bottom:6px">Puntos de Abordaje</h3>
-            <table style="border-collapse:collapse;width:100%;margin-bottom:16px">
-              <thead><tr style="background:#e9ecef">
-                <th style="padding:5px 8px;border:1px solid #dee2e6;text-align:left">Punto</th>
-                <th style="padding:5px 8px;border:1px solid #dee2e6">Hora abordaje</th>
-                <th style="padding:5px 8px;border:1px solid #dee2e6">Hora salida</th>
-              </tr></thead>
-              <tbody>{filas_puntos}</tbody>
-            </table>'''
-        else:
-            bloque_puntos = '<p style="color:#6c757d">Sin puntos de abordaje registrados.</p>'
-
-        if reservacion.habitacion:
-            bloque_alojamiento = (
-                f'<p><strong>Hotel:</strong> {reservacion.habitacion.nombre_hotel}<br>'
-                f'<strong>Tipo:</strong> {reservacion.habitacion.tipo.nombre} No. {reservacion.habitacion.numero}<br>'
-                f'<strong>Camas:</strong> {reservacion.habitacion.descripcion_camas}'
-                + (f' + {reservacion.camas_extra} extra'
-                   if reservacion.camas_extra else '')
-                + '</p>'
+            msg.content_subtype = 'html'
+            msg.attach(
+                filename=f'pase_{reservacion.codigo}_{cr.cliente.nombre}_{cr.cliente.apellido}.pdf',
+                content=pdf_bytes,
+                mimetype='application/pdf',
             )
-        else:
-            bloque_alojamiento = '<p>Viaje de un día (sin hospedaje)</p>'
+            msg.send()
+            enviados.append(cr.cliente)
+        except Exception as e:  # un correo que falla no detiene a los demás
+            fallidos.append((cr.cliente, str(e)))
 
-        cuerpo = f'''<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto">
-          <div style="background:#C94488;color:white;padding:20px 24px;border-radius:4px 4px 0 0">
-            <h1 style="margin:0;font-size:22px">Pase de Abordaje</h1>
-            <p style="margin:6px 0 0;font-size:13px">{viaje.nombre} &mdash; {reservacion.codigo}</p>
-          </div>
-          <div style="padding:20px 24px;border:1px solid #dee2e6;border-top:none">
-            <h2 style="color:#C94488">Hola, {cr.cliente.nombre}!</h2>
-            <p>Adjunto encontrarás tu pase de abordaje para el viaje. Aquí un resumen:</p>
-            <h3 style="color:#C94488;margin-bottom:6px">Información del Viaje</h3>
-            <p><strong>Destino:</strong> {viaje.destino}<br>
-               <strong>Salida:</strong> {viaje.fecha_salida.strftime("%d/%m/%Y")}<br>
-               <strong>Regreso:</strong> {viaje.fecha_regreso.strftime("%d/%m/%Y")}</p>
-            {bloque_puntos}
-            <h3 style="color:#C94488;margin-bottom:6px">Alojamiento</h3>
-            {bloque_alojamiento}
-          </div>
-          <div style="background:#f8f9fa;padding:10px 24px;font-size:11px;color:#6c757d;text-align:center;border:1px solid #dee2e6;border-top:none;border-radius:0 0 4px 4px">
-            Enjoying Mexico — Sistema de Reservaciones
-          </div>
-        </div>'''
-
-        msg = EmailMessage(
-            subject=f'Pase de abordaje — {viaje.nombre} — {cr.cliente}',
-            body=cuerpo,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            to=[cr.cliente.email],
-        )
-        msg.content_subtype = 'html'
-        msg.attach(
-            filename=f'pase_{reservacion.codigo}_{cr.cliente.nombre}_{cr.cliente.apellido}.pdf',
-            content=pdf_bytes,
-            mimetype='application/pdf',
-        )
-        msg.send()
-
-    return len(clientes_res), omitidos
+    return enviados, fallidos, omitidos
 
 
 def enviar_email_reservacion(request, reservacion):
-    destinatarios = [e for e in reservacion.clientes.values_list('email', flat=True) if e]
+    con_correo = [cr.cliente for cr in reservacion.clientes_reservacion.select_related('cliente').order_by('-es_titular', 'pk')
+                  if cr.cliente.email]
+    destinatarios = [c.email for c in con_correo]
     if not destinatarios:
         raise ValueError('Ningún cliente de la reservación tiene correo.')
 
@@ -551,3 +562,4 @@ def enviar_email_reservacion(request, reservacion):
         mimetype='application/pdf',
     )
     email.send()
+    return [f'{c} — {c.email}' for c in con_correo]

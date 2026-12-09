@@ -317,6 +317,56 @@ class CambiosSolicitadosTests(TestCase):
             self.assertIn(texto, html)
 
 
+class EnviosTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        self.viaje = crear_viaje(D(2027, 3, 1), D(2027, 3, 1), nombre='Atlixco', precio_por_persona=900)
+        self.ana = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='ana@x.com', telefono='1')
+        self.ale = Cliente.objects.create(nombre='Ale', apellido='Ruiz', email='ale@x.com', telefono='2')
+        self.leo = Cliente.objects.create(nombre='Leo', apellido='Díaz')  # sin correo
+        self.res = reservar(self.viaje, self.ana, self.ale, self.leo)
+
+    def _avisos(self, respuesta):
+        from django.contrib.messages import get_messages
+        return [str(m) for m in get_messages(respuesta.wsgi_request)]
+
+    def test_pases_a_todos_los_que_tienen_correo_y_lista_en_el_aviso(self):
+        r = self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['ale@x.com', 'ana@x.com'])
+        avisos = self._avisos(r)
+        self.assertIn('Pases de abordaje enviados (2):\n• Ana Pérez — ana@x.com\n• Ale Ruiz — ale@x.com', avisos)
+        self.assertIn('Sin correo, no recibieron su pase:\n• Leo Díaz', avisos)
+
+    def test_si_falla_un_pase_los_demas_se_envian(self):
+        from unittest import mock
+        from django.core.mail import EmailMessage
+        original = EmailMessage.send
+
+        def enviar(msg, *a, **k):
+            if msg.to == ['ana@x.com']:
+                raise OSError('buzón no existe')
+            return original(msg, *a, **k)
+
+        with mock.patch.object(EmailMessage, 'send', enviar):
+            r = self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertEqual([m.to[0] for m in mail.outbox], ['ale@x.com'])
+        avisos = self._avisos(r)
+        self.assertIn('Pases de abordaje enviados (1):\n• Ale Ruiz — ale@x.com', avisos)
+        self.assertIn('No se pudo enviar el pase a:\n• Ana Pérez (ana@x.com): buzón no existe', avisos)
+        self.res.refresh_from_db()
+        self.assertIsNotNone(self.res.pases_enviados_en)
+
+    def test_confirmacion_lleva_terminos_y_lista_destinatarios(self):
+        r = self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        self.assertIn('https://www.enjoyingmexico.org/terminos.html', mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].to, ['ana@x.com', 'ale@x.com'])
+        self.assertIn('Correo de confirmación enviado a:\n• Ana Pérez — ana@x.com\n• Ale Ruiz — ale@x.com', self._avisos(r))
+        # En la página siguiente, el aviso muestra cada destinatario en su renglón y no se cierra solo
+        html = self.client.get(reverse('reservaciones:detalle', args=[self.res.pk])).content.decode()
+        self.assertIn('Correo de confirmación enviado a:<br>• Ana Pérez — ana@x.com<br>• Ale Ruiz', html)
+        self.assertIn('data-bs-autohide="false"', html)
+
+
 class TableroTests(TestCase):
     def test_proximas_salidas_muestran_precios_e_indicadores_al_final(self):
         hoy = datetime.date.today()

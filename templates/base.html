@@ -114,10 +114,10 @@
     {% with nivel=msg.level_tag %}
     <div class="toast aviso-emergente align-items-center border-0 text-bg-{% if nivel == 'error' %}danger{% elif nivel == 'warning' %}warning{% elif nivel == 'success' %}success{% else %}primary{% endif %}"
          role="{% if nivel == 'error' or nivel == 'warning' %}alert{% else %}status{% endif %}" aria-live="assertive" aria-atomic="true"
-         data-bs-autohide="{% if nivel == 'error' or nivel == 'warning' %}false{% else %}true{% endif %}" data-bs-delay="5000">
+         data-bs-autohide="{% if nivel == 'error' or nivel == 'warning' or 'fijo' in msg.extra_tags %}false{% else %}true{% endif %}" data-bs-delay="5000">
       <div class="d-flex">
         <div class="toast-body">
-          <i class="bi {% if nivel == 'success' %}bi-check-circle-fill{% elif nivel == 'error' %}bi-x-octagon-fill{% elif nivel == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>{{ msg }}
+          <i class="bi {% if nivel == 'success' %}bi-check-circle-fill{% elif nivel == 'error' %}bi-x-octagon-fill{% elif nivel == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>{{ msg|linebreaksbr }}
         </div>
         <button type="button" class="btn-close {% if nivel != 'warning' %}btn-close-white{% endif %} me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
       </div>

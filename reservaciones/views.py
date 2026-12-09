@@ -575,17 +575,28 @@ def generar_pdf(request, pk):
     return response
 
 
+def _lista(titulo, renglones):
+    """Texto de aviso con un renglón por elemento (el aviso respeta los saltos de línea)."""
+    return titulo + ''.join(f'\n• {r}' for r in renglones)
+
+
 @login_required
 def enviar_pases(request, pk):
     reservacion = get_object_or_404(Reservacion, pk=pk)
     if request.method == 'POST':
         try:
-            enviados, omitidos = enviar_pases_abordaje(request, reservacion)
-            reservacion.pases_enviados_en = timezone.now()
-            reservacion.save(update_fields=['pases_enviados_en'])
-            messages.success(request, f'Pases de abordaje enviados a {enviados} viajero(s).')
+            enviados, fallidos, omitidos = enviar_pases_abordaje(request, reservacion)
+            if enviados:
+                reservacion.pases_enviados_en = timezone.now()
+                reservacion.save(update_fields=['pases_enviados_en'])
+                messages.success(request, _lista(f'Pases de abordaje enviados ({len(enviados)}):',
+                                                 [f'{c} — {c.email}' for c in enviados]), extra_tags='fijo')
+            if fallidos:
+                messages.error(request, _lista('No se pudo enviar el pase a:',
+                                               [f'{c} ({c.email}): {err}' for c, err in fallidos]))
             if omitidos:
-                messages.warning(request, 'Sin correo, no recibieron su pase: ' + ', '.join(str(c) for c in omitidos) + '.')
+                messages.warning(request, _lista('Sin correo, no recibieron su pase:',
+                                                 [str(c) for c in omitidos]))
         except ValueError as e:
             messages.error(request, str(e))
         except Exception as e:
@@ -598,10 +609,10 @@ def enviar_email_confirmacion(request, pk):
     reservacion = get_object_or_404(Reservacion, pk=pk)
     if request.method == 'POST':
         try:
-            enviar_email_reservacion(request, reservacion)
+            destinatarios = enviar_email_reservacion(request, reservacion)
             reservacion.confirmacion_enviada_en = timezone.now()
             reservacion.save(update_fields=['confirmacion_enviada_en'])
-            messages.success(request, 'Correo de confirmación enviado.')
+            messages.success(request, _lista('Correo de confirmación enviado a:', destinatarios), extra_tags='fijo')
         except ValueError as e:
             messages.error(request, str(e))
         except Exception as e:
