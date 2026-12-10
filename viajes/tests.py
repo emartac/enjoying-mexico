@@ -152,3 +152,69 @@ class PreciosPorTipoTests(TestCase):
         # El formulario de reservación muestra el precio junto a la habitación
         r = self.client.get(reverse('reservaciones:crear') + f'?viaje={viaje.pk}')
         self.assertContains(r, '$4,500.00 p/p')
+
+
+class ListaViajerosTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        self.doble = TipoHabitacion.objects.create(nombre='Doble', capacidad=4)
+        self.sencilla = TipoHabitacion.objects.create(nombre='Sencilla', capacidad=2)
+        self.viaje = self._viaje(datetime.date(2026, 1, 30), datetime.date(2026, 2, 2))
+        self.d1, self.s1, self.s2 = (
+            Habitacion.objects.create(nombre_hotel='Hotel', tipo=t, numero=n)
+            for t, n in ((self.doble, '1'), (self.sencilla, '1'), (self.sencilla, '2')))
+        for h in (self.d1, self.s1, self.s2):
+            ViajeHabitacion.objects.create(viaje=self.viaje, habitacion=h)
+
+    def _viaje(self, salida, regreso):
+        return Viaje.objects.create(nombre='Huasteca', destino='Huasteca Potosina',
+                                    fecha_salida=salida, fecha_regreso=regreso)
+
+    def _reservar(self, viaje, habitacion, *nombres, estado='confirmada'):
+        res = Reservacion.objects.create(viaje=viaje, habitacion=habitacion, estado=estado,
+                                         fecha_checkin=viaje.fecha_salida, fecha_checkout=viaje.fecha_regreso)
+        for i, n in enumerate(nombres):
+            c = Cliente.objects.create(nombre=n, apellido='X', telefono='55' if i == 0 else '')
+            ClienteReservacion.objects.create(reservacion=res, cliente=c, es_titular=i == 0)
+        return res
+
+    def _resumen(self, viaje, personal=()):
+        from .lista_viajeros import grupos_de_viajeros
+        return [(g['etiqueta'], [(f['numero'], f['nombre'], f['telefono']) for f in g['filas']])
+                for g in grupos_de_viajeros(viaje, personal)]
+
+    def test_agrupa_por_habitacion_y_numera_corrido(self):
+        self._reservar(self.viaje, self.s1, 'Ana')
+        self._reservar(self.viaje, self.d1, 'Beto', 'Caro')
+        self._reservar(self.viaje, self.s1, 'Dani')  # comparte la Sencilla 1
+        self._reservar(self.viaje, self.s2, 'Eva', estado='cancelada')
+        self.assertEqual(
+            self._resumen(self.viaje, [('COORDINADOR(A)', '', self.d1), ('OPERADOR', 'Luis', self.s2)]),
+            [('Sencilla 1', [('1', 'Ana X', '55'), ('2', 'Dani X', '55')]),
+             ('Doble 1', [('3', 'Beto X', '55'), ('4', 'Caro X', ''), ('', 'COORDINADOR(A)', '')]),
+             ('Sencilla 2', [('', 'OPERADOR: Luis', '')])])
+
+    def test_viaje_de_un_dia_agrupa_por_reservacion(self):
+        dia = self._viaje(datetime.date(2026, 5, 1), datetime.date(2026, 5, 1))
+        res = self._reservar(dia, None, 'Ana', 'Beto')
+        self.assertEqual(self._resumen(dia), [(res.codigo, [('1', 'Ana X', '55'), ('2', 'Beto X', '')])])
+
+    def test_codigo_sugerido(self):
+        from .lista_viajeros import codigo_sugerido
+        otro = self._viaje(datetime.date(2026, 6, 1), datetime.date(2026, 6, 3))
+        self.assertEqual(codigo_sugerido(self.viaje), 'HP261')
+        self.assertEqual(codigo_sugerido(otro), 'HP262')
+
+    def test_pdf_y_boton(self):
+        url = reverse('viajes:lista_viajeros', args=[self.viaje.pk])
+        self.assertTrue(self.client.get(url).content.startswith(b'%PDF'))  # sin viajeros
+        self._reservar(self.viaje, self.d1, *[f'Viajero{i}' for i in range(70)])
+        r = self.client.get(url, {'codigo': 'HP261', 'coordinador_hab': self.s1.pk, 'operador_hab': 'sin',
+                                  'operador': 'Luis'})
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        html = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])).content.decode()
+        self.assertIn('modalListaViajeros', html)
+        self.assertIn('value="HP261"', html)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)

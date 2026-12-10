@@ -1,0 +1,75 @@
+{% comment %}
+Ventana para imprimir la lista de viajeros (PDF).
+Requiere en el contexto: viaje, lista_codigo, lista_habitaciones [(habitación, lugares libres)].
+{% endcomment %}
+<div class="modal fade" id="modalListaViajeros" tabindex="-1" aria-labelledby="modalListaViajerosLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="get" action="{% url 'viajes:lista_viajeros' viaje.pk %}" target="_blank" id="form-lista-viajeros">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalListaViajerosLabel"><i class="bi bi-printer me-1"></i>Lista de viajeros</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="lv-codigo">Código del viaje</label>
+          <input type="text" class="form-control" id="lv-codigo" name="codigo" value="{{ lista_codigo }}" maxlength="15">
+        </div>
+        <fieldset class="mb-3">
+          <legend class="fs-6 mb-1">Coordinador(a)</legend>
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1" for="lv-coord-hab">Dónde va</label>
+              <select class="form-select" id="lv-coord-hab" name="coordinador_hab">{% include 'viajes/partials/opciones_personal.html' %}</select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1" for="lv-coord-nombre">Nombre (opcional)</label>
+              <input type="text" class="form-control" id="lv-coord-nombre" name="coordinador" maxlength="80">
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="fs-6 mb-1">Operador</legend>
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1" for="lv-oper-hab">Dónde va</label>
+              <select class="form-select" id="lv-oper-hab" name="operador_hab">{% include 'viajes/partials/opciones_personal.html' %}</select>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small text-muted mb-1" for="lv-oper-nombre">Nombre (opcional)</label>
+              <input type="text" class="form-control" id="lv-oper-nombre" name="operador" maxlength="80">
+            </div>
+          </div>
+        </fieldset>
+        {% if not viaje.es_viaje_dia %}
+        <p class="small text-muted mt-3 mb-0">Esto solo cambia la lista impresa: no aparta el lugar en la habitación.</p>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Abrir lista para imprimir</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+// Recuerda en este navegador lo último que se eligió para este viaje
+(function () {
+  const form = document.getElementById('form-lista-viajeros');
+  const clave = 'lista-viajeros-{{ viaje.pk }}';
+  try {
+    const guardado = JSON.parse(localStorage.getItem(clave) || '{}');
+    Object.keys(guardado).forEach(function (nombre) {
+      const campo = form.elements[nombre];
+      if (!campo) return;
+      const anterior = campo.value;
+      campo.value = guardado[nombre];
+      if (campo.tagName === 'SELECT' && campo.selectedIndex === -1) campo.value = anterior;
+    });
+  } catch (e) { /* sin almacenamiento: se usan los valores iniciales */ }
+  form.addEventListener('submit', function () {
+    try {
+      localStorage.setItem(clave, JSON.stringify(Object.fromEntries(new FormData(form))));
+    } catch (e) { /* no se recuerda, pero la lista sí se abre */ }
+  });
+})();
+</script>

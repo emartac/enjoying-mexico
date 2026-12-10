@@ -4,11 +4,12 @@ from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy, reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from .models import Viaje, ViajeHabitacion
 from .forms import ViajeForm, ViajeHabitacionForm, PuntoAbordajeFormSet, PreciosTipoForm
+from .lista_viajeros import codigo_sugerido, generar_lista_viajeros, habitaciones_con_lugares
 
 
 class ViajeListView(LoginRequiredMixin, ListView):
@@ -70,6 +71,8 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
         ctx['grupos_viajeros'] = list(grupos_viajeros.values())
 
         ctx['puntos_abordaje'] = self.object.puntos_abordaje.all()
+        ctx['lista_codigo'] = codigo_sugerido(self.object)
+        ctx['lista_habitaciones'] = habitaciones_con_lugares(self.object)
         from hoteles.models import TipoHabitacion, Habitacion
         ctx['tipos_habitacion'] = TipoHabitacion.objects.all()
         ya_asignadas = self.object.viaje_habitaciones.values_list('habitacion_id', flat=True)
@@ -365,6 +368,23 @@ def viaje_habitacion_agregar_ajax(request, pk):
         'precio': ([num(precio_existente.precio_por_persona), num(precio_existente.precio_frecuente)]
                    if precio_existente else None),
     })
+
+
+@login_required
+def lista_viajeros_pdf(request, pk):
+    """PDF de la lista de viajeros; el coordinador y el operador se eligen al imprimir."""
+    viaje = get_object_or_404(Viaje, pk=pk)
+    habitaciones = {str(h.pk): h for h, _ in habitaciones_con_lugares(viaje)}
+    personal = []
+    for campo, puesto in (('coordinador', 'COORDINADOR(A)'), ('operador', 'OPERADOR')):
+        lugar = request.GET.get(f'{campo}_hab', '')
+        if lugar == 'sin' or lugar in habitaciones:
+            nombre = request.GET.get(campo, '').strip()[:80]
+            personal.append((puesto, nombre, habitaciones.get(lugar)))
+    pdf = generar_lista_viajeros(viaje, request.GET.get('codigo', '').strip()[:15], personal)
+    respuesta = HttpResponse(pdf, content_type='application/pdf')
+    respuesta['Content-Disposition'] = f'inline; filename="lista_viajeros_{viaje.pk}.pdf"'
+    return respuesta
 
 
 class ViajeDeleteView(LoginRequiredMixin, DeleteView):
