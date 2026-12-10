@@ -585,18 +585,17 @@ def enviar_pases(request, pk):
     reservacion = get_object_or_404(Reservacion, pk=pk)
     if request.method == 'POST':
         try:
-            enviados, fallidos, omitidos = enviar_pases_abordaje(request, reservacion)
+            enviados, fallidos, viajeros = enviar_pases_abordaje(request, reservacion)
             if enviados:
                 reservacion.pases_enviados_en = timezone.now()
                 reservacion.save(update_fields=['pases_enviados_en'])
-                messages.success(request, _lista(f'Pases de abordaje enviados ({len(enviados)}):',
-                                                 [f'{c} — {c.email}' for c in enviados]), extra_tags='fijo')
+                messages.success(request,
+                                 _lista(f'Pases enviados ({len(viajeros)}):', [str(c) for c in viajeros])
+                                 + _lista('\nA estos correos:', [f'{n} — {correo}' for n, correo in enviados]),
+                                 extra_tags='fijo')
             if fallidos:
-                messages.error(request, _lista('No se pudo enviar el pase a:',
-                                               [f'{c} ({c.email}): {err}' for c, err in fallidos]))
-            if omitidos:
-                messages.warning(request, _lista('Sin correo, no recibieron su pase:',
-                                                 [str(c) for c in omitidos]))
+                messages.error(request, _lista('No se pudieron enviar los pases a:',
+                                               [f'{n} ({correo}): {err}' for n, correo, err in fallidos]))
         except ValueError as e:
             messages.error(request, str(e))
         except Exception as e:

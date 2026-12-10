@@ -53,17 +53,23 @@ Requiere en el contexto: reservacion, con_correo, sin_correo, titular, aviso_tit
       </div>
       <div class="modal-body">
         {% if con_correo %}
-          <p class="mb-2">Cada viajero recibirá <strong>su propio pase</strong> en PDF:</p>
+          <p class="mb-1">Se enviarán <strong>los {{ clientes_res|length }} pase(s)</strong> de la reservación:</p>
+          <ul class="list-unstyled small mb-3">
+            {% for cr in clientes_res %}
+            <li><i class="bi bi-ticket-perforated text-success me-1"></i>{{ cr.cliente }}{% if cr.es_titular %} <span class="badge bg-primary">Titular</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          <p class="mb-1">Cada uno de estos correos recibirá <strong>todos los pases</strong>:</p>
           <ul class="list-unstyled small mb-2">
             {% for c in con_correo %}
-            <li><i class="bi bi-check-circle text-success me-1"></i>{{ c }} — <span class="text-muted">{{ c.email }}</span></li>
+            <li><i class="bi bi-envelope text-success me-1"></i>{{ c }} — <span class="text-muted">{{ c.email }}</span></li>
             {% endfor %}
           </ul>
           {% if sin_correo %}
           <div class="alert alert-light border small py-2 mb-0">
-            <i class="bi bi-info-circle me-1"></i>Sin correo, no recibirán su pase:
+            <i class="bi bi-info-circle me-1"></i>Sin correo registrado:
             {% for c in sin_correo %}<strong>{{ c }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}.
-            Agrega su correo en su ficha para que lo reciba.
+            Su pase les llega a los demás viajeros.
           </div>
           {% endif %}
         {% else %}
@@ -75,7 +81,7 @@ Requiere en el contexto: reservacion, con_correo, sin_correo, titular, aviso_tit
         {% if con_correo %}
         <form method="post" action="{% url 'reservaciones:enviar_pases' reservacion.pk %}" class="form-envio">
           {% csrf_token %}
-          <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-send me-1"></i>Enviar {{ con_correo|length }} pase(s)</button>
+          <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-send me-1"></i>Enviar a {{ con_correo|length }} correo(s)</button>
         </form>
         {% endif %}
       </div>

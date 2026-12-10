@@ -330,14 +330,27 @@ class EnviosTests(TestCase):
         from django.contrib.messages import get_messages
         return [str(m) for m in get_messages(respuesta.wsgi_request)]
 
-    def test_pases_a_todos_los_que_tienen_correo_y_lista_en_el_aviso(self):
+    def test_todos_los_pases_llegan_a_todos_los_correos(self):
         r = self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['ale@x.com', 'ana@x.com'])
-        avisos = self._avisos(r)
-        self.assertIn('Pases de abordaje enviados (2):\n• Ana Pérez — ana@x.com\n• Ale Ruiz — ale@x.com', avisos)
-        self.assertIn('Sin correo, no recibieron su pase:\n• Leo Díaz', avisos)
+        self.assertEqual([m.to for m in mail.outbox], [['ana@x.com'], ['ale@x.com']])
+        for m in mail.outbox:
+            # 3 pases: también el de Leo, que no tiene correo
+            nombres = [a[0] for a in m.attachments]
+            self.assertEqual(len(nombres), 3)
+            for viajero in ('Ana_Pérez', 'Ale_Ruiz', 'Leo_Díaz'):
+                self.assertTrue(any(viajero in n for n in nombres), (viajero, nombres))
+                self.assertIn(viajero.replace('_', ' '), m.body)
+        self.assertEqual(self._avisos(r), [
+            'Pases enviados (3):\n• Ana Pérez\n• Ale Ruiz\n• Leo Díaz'
+            '\nA estos correos:\n• Ana Pérez — ana@x.com\n• Ale Ruiz — ale@x.com'])
 
-    def test_si_falla_un_pase_los_demas_se_envian(self):
+    def test_nombres_se_escapan_en_el_correo(self):
+        self.leo.apellido = '<b>Díaz</b>'
+        self.leo.save()
+        self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertIn('&lt;b&gt;Díaz', mail.outbox[0].body)
+
+    def test_si_falla_un_correo_los_demas_se_envian(self):
         from unittest import mock
         from django.core.mail import EmailMessage
         original = EmailMessage.send
@@ -350,11 +363,15 @@ class EnviosTests(TestCase):
         with mock.patch.object(EmailMessage, 'send', enviar):
             r = self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
         self.assertEqual([m.to[0] for m in mail.outbox], ['ale@x.com'])
-        avisos = self._avisos(r)
-        self.assertIn('Pases de abordaje enviados (1):\n• Ale Ruiz — ale@x.com', avisos)
-        self.assertIn('No se pudo enviar el pase a:\n• Ana Pérez (ana@x.com): buzón no existe', avisos)
+        self.assertEqual(len(mail.outbox[0].attachments), 3)
+        self.assertIn('No se pudieron enviar los pases a:\n• Ana Pérez (ana@x.com): buzón no existe', self._avisos(r))
         self.res.refresh_from_db()
         self.assertIsNotNone(self.res.pases_enviados_en)
+
+    def test_ventana_lista_los_pases_y_los_correos(self):
+        html = self.client.get(reverse('reservaciones:detalle', args=[self.res.pk])).content.decode()
+        self.assertIn('los 3 pase(s)', html)
+        self.assertIn('Enviar a 2 correo(s)', html)
 
     def test_confirmacion_lleva_terminos_y_lista_destinatarios(self):
         r = self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
