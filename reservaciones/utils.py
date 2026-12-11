@@ -424,6 +424,12 @@ def generar_pase_abordaje(reservacion, cr):
     return bytes(pdf.output())
 
 
+def _copia_oculta():
+    """Correo de la oficina que recibe en copia oculta lo que se envía a los clientes."""
+    correo = getattr(settings, 'EMAIL_COPIA_RESERVACIONES', '')
+    return [correo] if correo else []
+
+
 def enviar_pases_abordaje(request, reservacion):
     """Envía a cada viajero con correo los pases de TODA la reservación.
 
@@ -494,6 +500,7 @@ def enviar_pases_abordaje(request, reservacion):
     titulo = 'Pases de Abordaje' if varios else 'Pase de Abordaje'
 
     enviados, fallidos = [], []
+    copia_pendiente = True  # la oficina recibe una sola copia: todos los correos llevan los mismos pases
     for correo, clientes in destinatarios.items():
         nombres = ' y '.join(str(c) for c in clientes)
         saludo = ' y '.join(escape(c.nombre) for c in clientes)
@@ -524,11 +531,13 @@ def enviar_pases_abordaje(request, reservacion):
                 body=cuerpo,
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 to=[correo],
+                bcc=_copia_oculta() if copia_pendiente else [],
             )
             msg.content_subtype = 'html'
             for nombre_archivo, pdf_bytes in adjuntos:
                 msg.attach(filename=nombre_archivo, content=pdf_bytes, mimetype='application/pdf')
             msg.send()
+            copia_pendiente = False
             enviados.append((nombres, correo))
         except Exception as e:  # un correo que falla no detiene a los demás
             fallidos.append((nombres, correo, str(e)))
@@ -568,6 +577,7 @@ def enviar_email_reservacion(request, reservacion):
         body=cuerpo_html,
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=destinatarios,
+        bcc=_copia_oculta(),
     )
     email.content_subtype = 'html'
     email.attach(

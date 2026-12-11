@@ -385,6 +385,44 @@ class EnviosTests(TestCase):
         self.assertIn('data-bs-autohide="false"', html)
 
 
+class CopiaOcultaTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        viaje = crear_viaje(D(2027, 3, 1), D(2027, 3, 1), nombre='Atlixco', precio_por_persona=900)
+        self.res = reservar(viaje, *[Cliente.objects.create(nombre=n, apellido='P', email=f'{n}@x.com', telefono='1')
+                                     for n in ('ana', 'ale', 'leo')])
+
+    def test_confirmacion_con_copia_oculta(self):
+        self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        m = mail.outbox[0]
+        self.assertEqual(m.bcc, ['reservaciones@enjoyingmexico.org'])
+        self.assertNotIn('reservaciones@enjoyingmexico.org', m.message().as_string())  # no se ve
+
+    def test_pases_una_sola_copia_oculta(self):
+        self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertEqual([m.bcc for m in mail.outbox], [['reservaciones@enjoyingmexico.org'], [], []])
+
+    def test_si_falla_el_primero_la_copia_va_en_el_siguiente(self):
+        from unittest import mock
+        from django.core.mail import EmailMessage
+        original = EmailMessage.send
+
+        def enviar(msg, *a, **k):
+            if msg.to == ['ana@x.com']:
+                raise OSError('falla')
+            return original(msg, *a, **k)
+
+        with mock.patch.object(EmailMessage, 'send', enviar):
+            self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertEqual([m.bcc for m in mail.outbox], [['reservaciones@enjoyingmexico.org'], []])
+
+    def test_se_puede_desactivar(self):
+        from django.test import override_settings
+        with override_settings(EMAIL_COPIA_RESERVACIONES=''):
+            self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        self.assertEqual(mail.outbox[0].bcc, [])
+
+
 class TableroTests(TestCase):
     def test_proximas_salidas_muestran_precios_e_indicadores_al_final(self):
         hoy = datetime.date.today()
