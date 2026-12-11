@@ -30,6 +30,5 @@ def ocupacion_viaje(viaje):
     if viaje.capacidad_maxima > 0:
         cupo = viaje.capacidad_maxima
     else:
-        cupo = sum(vh.habitacion.tipo.capacidad
-                   for vh in viaje.viaje_habitaciones.select_related('habitacion__tipo'))
+        cupo = viaje.cupo_por_habitaciones
     return viajeros, cupo

@@ -26,15 +26,11 @@ class ReservacionForm(forms.ModelForm):
             from viajes.models import ViajeHabitacionPrecio
             precios = {p.tipo_habitacion_id: p for p in
                        ViajeHabitacionPrecio.objects.filter(viaje_id=self._viaje_id)}
-            # Lugares ocupados por otras reservaciones (habitaciones compartidas)
-            from django.db.models import Count
-            ocupados_qs = (ClienteReservacion.objects
-                           .filter(reservacion__viaje_id=self._viaje_id, reservacion__habitacion__isnull=False)
-                           .exclude(reservacion__estado='cancelada'))
-            if self.instance.pk:
-                ocupados_qs = ocupados_qs.exclude(reservacion_id=self.instance.pk)
-            ocupados = dict(ocupados_qs.values_list('reservacion__habitacion_id')
-                            .annotate(n=Count('pk')).values_list('reservacion__habitacion_id', 'n'))
+            # Lugares ocupados por otras reservaciones (habitaciones compartidas) y por el staff
+            from viajes.models import Viaje
+            viaje_elegido = Viaje.objects.filter(pk=self._viaje_id).first()
+            ocupados = (viaje_elegido.ocupados_por_habitacion(sin_reservacion=self.instance.pk)
+                        if viaje_elegido else {})
 
             def etiqueta(h):
                 texto = f'{h} · {h.descripcion_camas}'
@@ -49,6 +45,8 @@ class ReservacionForm(forms.ModelForm):
                     texto += f' · compartida: {libres} de {h.tipo.capacidad} libre'
                 elif libres <= 0:
                     texto += ' · LLENA'
+                else:
+                    texto += f' · {libres} lugar' + ('es' if libres != 1 else '')
                 return texto
             self.fields['habitacion'].label_from_instance = etiqueta
         else:
@@ -110,13 +108,7 @@ class ReservacionForm(forms.ModelForm):
             self.add_error('habitacion',
                 'Este viaje dura más de un día: elige la habitación donde se hospedarán.')
         if habitacion and viaje:
-            qs = ClienteReservacion.objects.filter(
-                reservacion__habitacion=habitacion,
-                reservacion__viaje=viaje,
-            ).exclude(reservacion__estado='cancelada')
-            if self.instance.pk:
-                qs = qs.exclude(reservacion_id=self.instance.pk)
-            ocupados = qs.count()
+            ocupados = viaje.ocupados_por_habitacion(sin_reservacion=self.instance.pk)[habitacion.pk]
             if ocupados >= habitacion.tipo.capacidad:
                 self.add_error('habitacion',
                     f'La habitación {habitacion.numero} ya está llena '

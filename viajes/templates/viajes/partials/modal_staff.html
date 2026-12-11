@@ -1,0 +1,43 @@
+{% comment %}
+Ventana para asignar la habitación del coordinador y del operador.
+Requiere en el contexto: viaje, staff_puestos [(clave, texto, StaffViaje o None)],
+staff_habitaciones [(habitación, lugares que no ocupan los viajeros)].
+{% endcomment %}
+<div class="modal fade" id="modalStaff" tabindex="-1" aria-labelledby="modalStaffLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="{% url 'viajes:staff_guardar' viaje.pk %}">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalStaffLabel"><i class="bi bi-person-badge me-1"></i>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        {% for clave, texto, staff in staff_puestos %}
+        <fieldset class="mb-3">
+          <legend class="fs-6 mb-1">{{ texto }}</legend>
+          <div class="row g-2">
+            <div class="col-sm-7">
+              <label class="form-label small text-muted mb-1" for="staff-hab-{{ clave }}">{% if viaje.es_viaje_dia %}En la lista{% else %}Habitación{% endif %}</label>
+              <select class="form-select" id="staff-hab-{{ clave }}" name="{{ clave }}_hab">
+                <option value="">{% if viaje.es_viaje_dia %}No incluir{% else %}No asignado{% endif %}</option>
+                <option value="sin"{% if staff and not staff.habitacion_id %} selected{% endif %}>{% if viaje.es_viaje_dia %}Incluir{% else %}Sin habitación todavía{% endif %}</option>
+                {% for h, libres in staff_habitaciones %}<option value="{{ h.pk }}"{% if staff.habitacion_id == h.pk %} selected{% elif not libres %} disabled{% endif %}>{{ h.tipo.nombre }} {{ h.numero }} ({% if libres %}{{ libres }} libre{{ libres|pluralize }}{% else %}llena{% endif %})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-5">
+              <label class="form-label small text-muted mb-1" for="staff-nombre-{{ clave }}">Nombre (opcional)</label>
+              <input type="text" class="form-control" id="staff-nombre-{{ clave }}" name="{{ clave }}" maxlength="80" value="{{ staff.nombre|default:'' }}">
+            </div>
+          </div>
+        </fieldset>
+        {% endfor %}
+        <p class="small text-muted mb-0">{% if viaje.es_viaje_dia %}Aparecerán al final de la lista de viajeros.{% else %}Aparecerán en la lista de viajeros y en Habitaciones, y su lugar queda apartado.{% endif %}</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i>Guardar staff</button>
+      </div>
+    </form>
+  </div>
+</div>

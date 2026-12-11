@@ -78,7 +78,8 @@
           <dt class="col-sm-5">Hotel</dt>
           <dd class="col-sm-7">{{ reservacion.habitacion.nombre_hotel }}</dd>
           <dt class="col-sm-5">Habitación</dt>
-          <dd class="col-sm-7">{{ reservacion.habitacion.tipo.nombre }} #{{ reservacion.habitacion.numero }}</dd>
+          <dd class="col-sm-7">{{ reservacion.habitacion.tipo.nombre }} #{{ reservacion.habitacion.numero }}
+            <a href="{% url 'reservaciones:editar' reservacion.pk %}#seccion-habitacion" class="small ms-1">Cambiar</a></dd>
           {% if reservacion.camas_extra %}
           <dt class="col-sm-5">Camas extra</dt>
           <dd class="col-sm-7">{{ reservacion.camas_extra }}</dd>
@@ -241,7 +242,11 @@
       </div>
       {% else %}
       <div class="card-footer text-muted small text-center">
-        <i class="bi bi-info-circle me-1"></i>Habitación llena — {{ hab_ocupados }}/{{ reservacion.habitacion.tipo.capacidad }} lugar(es) ocupados entre todas las reservaciones.
+        <i class="bi bi-info-circle me-1"></i>Habitación llena — {{ hab_ocupados }}/{{ reservacion.habitacion.tipo.capacidad }} lugar(es) ocupados.
+        <p class="my-2">¿Se suman más viajeros? Agrégalos y elige una habitación más grande en un solo paso.</p>
+        <a href="{% url 'reservaciones:editar' reservacion.pk %}" class="btn btn-outline-primary btn-sm w-100">
+          <i class="bi bi-arrow-left-right me-1"></i>Agregar viajeros y cambiar habitación
+        </a>
       </div>
       {% endif %}
     </div>

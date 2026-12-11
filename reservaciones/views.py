@@ -126,10 +126,7 @@ class ReservacionDetailView(LoginRequiredMixin, DetailView):
         ctx['agregar_form'] = AgregarClienteForm(self.object)
         ctx['pago_form'] = PagoForm()
         if self.object.habitacion:
-            ocupados = ClienteReservacion.objects.filter(
-                reservacion__habitacion=self.object.habitacion,
-                reservacion__viaje=self.object.viaje,
-            ).exclude(reservacion__estado='cancelada').count()
+            ocupados = self.object.viaje.ocupados_por_habitacion()[self.object.habitacion_id]
             ctx['hab_ocupados'] = ocupados
             ctx['hab_llena'] = ocupados >= self.object.habitacion.tipo.capacidad
         else:
@@ -260,16 +257,13 @@ class ClientesReservacionMixin:
         habitacion = form.cleaned_data.get('habitacion')
         viaje = form.cleaned_data['viaje']
         if habitacion:
-            ocupados = ClienteReservacion.objects.filter(
-                reservacion__habitacion=habitacion, reservacion__viaje=viaje,
-            ).exclude(reservacion__estado='cancelada')
-            if getattr(self, 'object', None) and self.object.pk:
-                ocupados = ocupados.exclude(reservacion_id=self.object.pk)
-            libres = habitacion.tipo.capacidad - ocupados.count()
+            actual = getattr(self, 'object', None)
+            ocupados = viaje.ocupados_por_habitacion(sin_reservacion=actual.pk if actual else None)
+            libres = habitacion.tipo.capacidad - ocupados[habitacion.pk]
             if len(seleccion) > libres:
                 form.add_error('habitacion',
                     f'La habitación {habitacion.numero} solo tiene {max(libres, 0)} lugar(es) libre(s) '
-                    f'y seleccionaste {len(seleccion)} cliente(s).')
+                    f'y seleccionaste {len(seleccion)} cliente(s). Elige una más grande o agrégala con «Registrar habitación».')
                 return False
         return True
 
@@ -354,12 +348,11 @@ def opciones_viaje(request):
         return {'precio': float(frec if usa_frec else normal), 'tarifa': 'Frecuente' if usa_frec else 'Regular'}
 
     habitaciones = []
+    ocupados = viaje.ocupados_por_habitacion()
     for vh in (ViajeHabitacion.objects.filter(viaje=viaje)
                .select_related('habitacion__tipo').order_by('habitacion__nombre_hotel', 'habitacion__numero')):
         h = vh.habitacion
-        ocupados = ClienteReservacion.objects.filter(
-            reservacion__habitacion=h, reservacion__viaje=viaje).exclude(reservacion__estado='cancelada').count()
-        libres = h.tipo.capacidad - ocupados
+        libres = h.tipo.capacidad - ocupados[h.pk]
         if libres <= 0:
             continue
         p = precios.get(h.tipo_id)
@@ -389,6 +382,21 @@ class ReservacionUpdateView(LoginRequiredMixin, ClientesReservacionMixin, Update
 
     def mensaje_exito(self, num):
         return f'Reservación actualizada ({num} cliente(s)).'
+
+    def form_valid(self, form):
+        # Estado guardado antes del cambio (form.instance ya trae los datos nuevos)
+        def resumen():
+            res = Reservacion.objects.get(pk=self.object.pk)
+            return res.viaje_id, res.habitacion_id, set(res.clientes_reservacion.values_list('cliente_id', flat=True))
+        antes = resumen()
+        respuesta = super().form_valid(form)
+        if respuesta.status_code == 302 and resumen() != antes:
+            enviados = [texto for texto, fecha in (('la confirmación', self.object.confirmacion_enviada_en),
+                                                   ('los pases', self.object.pases_enviados_en)) if fecha]
+            if enviados:
+                messages.warning(self.request, f'Cambió la habitación o los viajeros y ya habías enviado '
+                                               f'{" y ".join(enviados)}. Vuelve a enviar para que reciban los datos nuevos.')
+        return respuesta
 
 
 class ReservacionDeleteView(LoginRequiredMixin, DeleteView):
@@ -427,10 +435,7 @@ def agregar_cliente(request, pk):
     reservacion = get_object_or_404(Reservacion, pk=pk)
     if request.method == 'POST':
         if reservacion.habitacion:
-            ocupados = ClienteReservacion.objects.filter(
-                reservacion__habitacion=reservacion.habitacion,
-                reservacion__viaje=reservacion.viaje,
-            ).exclude(reservacion__estado='cancelada').count()
+            ocupados = reservacion.viaje.ocupados_por_habitacion()[reservacion.habitacion_id]
             if ocupados >= reservacion.habitacion.tipo.capacidad:
                 messages.error(request,
                     f'La habitación {reservacion.habitacion.numero} ya está llena '

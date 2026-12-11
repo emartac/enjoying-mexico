@@ -8,7 +8,7 @@ from django.urls import reverse
 from clientes.models import Cliente
 from hoteles.models import Habitacion, TipoHabitacion
 from reservaciones.models import ClienteReservacion, Reservacion
-from .models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio
+from .models import StaffViaje, Viaje, ViajeHabitacion, ViajeHabitacionPrecio
 
 
 class PreciosPorTipoTests(TestCase):
@@ -178,18 +178,20 @@ class ListaViajerosTests(TestCase):
             ClienteReservacion.objects.create(reservacion=res, cliente=c, es_titular=i == 0)
         return res
 
-    def _resumen(self, viaje, personal=()):
+    def _resumen(self, viaje):
         from .lista_viajeros import grupos_de_viajeros
         return [(g['etiqueta'], [(f['numero'], f['nombre'], f['telefono']) for f in g['filas']])
-                for g in grupos_de_viajeros(viaje, personal)]
+                for g in grupos_de_viajeros(viaje)]
 
     def test_agrupa_por_habitacion_y_numera_corrido(self):
         self._reservar(self.viaje, self.s1, 'Ana')
         self._reservar(self.viaje, self.d1, 'Beto', 'Caro')
         self._reservar(self.viaje, self.s1, 'Dani')  # comparte la Sencilla 1
         self._reservar(self.viaje, self.s2, 'Eva', estado='cancelada')
+        StaffViaje.objects.create(viaje=self.viaje, puesto='coordinador', habitacion=self.d1)
+        StaffViaje.objects.create(viaje=self.viaje, puesto='operador', nombre='Luis', habitacion=self.s2)
         self.assertEqual(
-            self._resumen(self.viaje, [('COORDINADOR(A)', '', self.d1), ('OPERADOR', 'Luis', self.s2)]),
+            self._resumen(self.viaje),
             [('Sencilla 1', [('1', 'Ana X', '55'), ('2', 'Dani X', '55')]),
              ('Doble 1', [('3', 'Beto X', '55'), ('4', 'Caro X', ''), ('', 'COORDINADOR(A)', '')]),
              ('Sencilla 2', [('', 'OPERADOR: Luis', '')])])
@@ -209,8 +211,7 @@ class ListaViajerosTests(TestCase):
         url = reverse('viajes:lista_viajeros', args=[self.viaje.pk])
         self.assertTrue(self.client.get(url).content.startswith(b'%PDF'))  # sin viajeros
         self._reservar(self.viaje, self.d1, *[f'Viajero{i}' for i in range(70)])
-        r = self.client.get(url, {'codigo': 'HP261', 'coordinador_hab': self.s1.pk, 'operador_hab': 'sin',
-                                  'operador': 'Luis'})
+        r = self.client.get(url, {'codigo': 'HP261'})
         self.assertEqual(r['Content-Type'], 'application/pdf')
         self.assertTrue(r.content.startswith(b'%PDF'))
         html = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])).content.decode()
@@ -218,3 +219,57 @@ class ListaViajerosTests(TestCase):
         self.assertIn('value="HP261"', html)
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
+
+    def _guardar_staff(self, **datos):
+        return self.client.post(reverse('viajes:staff_guardar', args=[self.viaje.pk]), datos, follow=True)
+
+    def test_staff_se_guarda_y_aparece_en_habitaciones(self):
+        self._guardar_staff(coordinador_hab=self.s1.pk, coordinador='Daniel', operador_hab=self.s1.pk, operador='Noé')
+        self.assertEqual({(x.puesto, x.nombre, x.habitacion_id) for x in self.viaje.staff.all()},
+                         {('coordinador', 'Daniel', self.s1.pk), ('operador', 'Noé', self.s1.pk)})
+        ctx = self.client.get(reverse('viajes:habitaciones', args=[self.viaje.pk]))
+        self.assertContains(ctx, 'Daniel')
+        tarjeta = next(h for h in ctx.context['habitaciones'] if h['habitacion'] == self.s1)
+        self.assertTrue(tarjeta['llena'])
+        html = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])).content.decode()
+        self.assertIn('Habitación Staff', html)
+        self.assertIn('value="Noé"', html)
+        # "No asignado" lo quita
+        self._guardar_staff(coordinador_hab='', operador_hab='sin', operador='Noé')
+        self.assertEqual([(x.puesto, x.habitacion) for x in self.viaje.staff.all()], [('operador', None)])
+
+    def test_staff_ocupa_lugar_para_las_reservaciones(self):
+        from reservaciones.forms import ReservacionForm
+        cupo = self.viaje.cupo_por_habitaciones
+        self._guardar_staff(coordinador_hab=self.s1.pk, operador_hab=self.s1.pk)
+        self.assertEqual(self.viaje.cupo_por_habitaciones, cupo - 2)
+        form = ReservacionForm({'viaje': self.viaje.pk, 'habitacion': self.s1.pk, 'estado': 'pendiente'},
+                               viaje_id=self.viaje.pk)
+        self.assertFalse(form.is_valid())
+        self.assertIn('ya está llena', str(form.errors['habitacion']))
+        d = self.client.get(reverse('reservaciones:opciones_viaje'), {'viaje': self.viaje.pk}).json()
+        self.assertNotIn(self.s1.pk, [h['id'] for h in d['habitaciones']])
+
+    def test_staff_no_cabe_en_habitacion_con_viajeros(self):
+        self._reservar(self.viaje, self.s1, 'Ana')
+        r = self._guardar_staff(coordinador_hab=self.s1.pk, operador_hab=self.s1.pk)
+        self.assertContains(r, 'solo tiene 1 lugar(es) libre(s)')
+        self.assertFalse(self.viaje.staff.exists())
+
+    def test_quitar_habitacion_deja_al_staff_sin_habitacion(self):
+        self._guardar_staff(coordinador_hab=self.s2.pk, coordinador='Daniel')
+        vh = self.viaje.viaje_habitaciones.get(habitacion=self.s2)
+        r = self.client.post(reverse('viajes:habitacion_quitar', args=[self.viaje.pk, vh.pk]), follow=True)
+        self.assertContains(r, 'Se quedó sin habitación: Coordinador(a): Daniel')
+        self.assertIsNone(self.viaje.staff.get().habitacion)
+
+    def test_cambiar_habitacion_del_viaje_mueve_al_staff(self):
+        self._guardar_staff(coordinador_hab=self.s2.pk)
+        nueva = Habitacion.objects.create(nombre_hotel='Hotel', tipo=self.sencilla, numero='9')
+        vh = self.viaje.viaje_habitaciones.get(habitacion=self.s2)
+        self.client.post(reverse('viajes:habitacion_editar', args=[self.viaje.pk, vh.pk]), {'habitacion': nueva.pk})
+        self.assertEqual(self.viaje.staff.get().habitacion, nueva)
+        # Una habitación que ya está en el viaje no se puede elegir dos veces
+        r = self.client.post(reverse('viajes:habitacion_editar', args=[self.viaje.pk, vh.pk]), {'habitacion': self.d1.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('habitacion', r.context['form'].errors)

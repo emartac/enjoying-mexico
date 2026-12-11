@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase
+from django.utils import timezone
 from django.urls import NoReverseMatch, reverse
 
 from clientes.models import Cliente
@@ -409,3 +410,49 @@ class EstadosTests(TestCase):
         self.assertEqual([e for e, _ in Reservacion.ESTADOS], ['pendiente', 'confirmada', 'cancelada'])
         with self.assertRaises(NoReverseMatch):
             reverse('reservaciones:completar', args=[1])
+
+
+class CambiarHabitacionTests(TestCase):
+    """Reservación en una Doble llena a la que se suman 2 viajeros y pasa a Cuádruple."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        self.viaje = crear_viaje(D(2027, 1, 11), D(2027, 1, 13), nombre='Sierra Gorda')
+        doble = TipoHabitacion.objects.create(nombre='Doble Compartida', capacidad=2)
+        cuadruple = TipoHabitacion.objects.create(nombre='Cuádruple', capacidad=4)
+        self.doble, self.cuadruple = (
+            Habitacion.objects.create(nombre_hotel='Hotel', tipo=t, numero=n) for t, n in ((doble, '1'), (cuadruple, '8')))
+        for h, precio in ((self.doble, 2999), (self.cuadruple, 2500)):
+            ViajeHabitacion.objects.create(viaje=self.viaje, habitacion=h)
+            ViajeHabitacionPrecio.objects.create(viaje=self.viaje, tipo_habitacion=h.tipo, precio_por_persona=precio)
+        self.clientes = [Cliente.objects.create(nombre=n, apellido='P', email=f'{n}@x.com', telefono='1')
+                         for n in ('Ryder', 'Zuma', 'Chase', 'Marshall')]
+        self.res = reservar(self.viaje, *self.clientes[:2], habitacion=self.doble)
+        self.url = reverse('reservaciones:editar', args=[self.res.pk])
+
+    def _editar(self, habitacion, clientes):
+        return self.client.post(self.url, {
+            'viaje': self.viaje.pk, 'habitacion': habitacion.pk, 'estado': 'confirmada',
+            'clientes': [c.pk for c in clientes], 'titular': clientes[0].pk}, follow=True)
+
+    def test_detalle_lleva_a_cambiar_la_habitacion(self):
+        r = self.client.get(reverse('reservaciones:detalle', args=[self.res.pk]))
+        self.assertContains(r, 'Agregar viajeros y cambiar habitación')
+        self.assertContains(self.client.get(self.url), '· 4 lugares')
+
+    def test_sumar_viajeros_y_pasar_a_cuadruple(self):
+        self.res.pagos.create(monto=1000, fecha=D(2026, 12, 10), metodo='efectivo')
+        self.res.pases_enviados_en = timezone.now()
+        self.res.save()
+        r = self._editar(self.cuadruple, self.clientes)
+        self.assertContains(r, 'ya habías enviado los pases')
+        self.res.refresh_from_db()
+        self.assertEqual((self.res.habitacion, self.res.num_clientes), (self.cuadruple, 4))
+        self.assertEqual(self.res.saldo_pendiente, Decimal('9000'))  # 4 x 2,500 - 1,000
+        self.assertEqual(self.viaje.ocupados_por_habitacion()[self.doble.pk], 0)  # la Doble queda libre
+        self.assertNotContains(self._editar(self.cuadruple, self.clientes), 'ya habías enviado')  # sin cambios
+
+    def test_no_caben_en_la_doble(self):
+        r = self._editar(self.doble, self.clientes)
+        self.assertContains(r, 'solo tiene 2 lugar(es) libre(s)')
+        self.assertEqual(self.res.clientes.count(), 2)

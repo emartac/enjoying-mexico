@@ -46,7 +46,7 @@
           {% endif %}
         </div>
 
-        {% if h.ocupantes %}
+        {% if h.ocupantes or h.staff %}
         <ul class="list-group list-group-flush">
           {% for cr in h.ocupantes %}
           <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
@@ -58,6 +58,12 @@
               {% if h.compartida %}<a href="{% url 'reservaciones:detalle' cr.reservacion.pk %}" class="small text-muted me-1">{{ cr.reservacion.codigo }}</a>{% endif %}
               {% if cr.es_titular %}<span class="badge bg-primary">Titular</span>{% endif %}
             </span>
+          </li>
+          {% endfor %}
+          {% for s in h.staff %}
+          <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-person-badge me-1 text-muted"></i>{{ s.nombre|default:s.get_puesto_display }}</span>
+            <span class="badge bg-dark">{{ s.get_puesto_display }}</span>
           </li>
           {% endfor %}
         </ul>

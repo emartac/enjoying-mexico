@@ -65,6 +65,28 @@ class Viaje(models.Model):
         """Precio por persona de un tipo de habitación en este viaje (o None)."""
         return self.precios.filter(tipo_habitacion_id=tipo_id).first()
 
+    def ocupados_por_habitacion(self, sin_reservacion=None, con_staff=True):
+        """Counter {habitacion_id: personas}: viajeros de reservaciones no canceladas
+        y staff (coordinador y operador), que también ocupan lugar."""
+        from collections import Counter
+        from reservaciones.models import ClienteReservacion
+        viajeros = (ClienteReservacion.objects
+                    .filter(reservacion__viaje=self, reservacion__habitacion__isnull=False)
+                    .exclude(reservacion__estado='cancelada'))
+        if sin_reservacion:
+            viajeros = viajeros.exclude(reservacion_id=sin_reservacion)
+        ocupados = Counter(viajeros.values_list('reservacion__habitacion_id', flat=True))
+        if con_staff:
+            ocupados.update(self.staff.filter(habitacion__isnull=False).values_list('habitacion_id', flat=True))
+        return ocupados
+
+    @property
+    def cupo_por_habitaciones(self):
+        """Lugares para viajeros: capacidad de las habitaciones menos los que usa el staff."""
+        habitaciones = [vh.habitacion for vh in self.viaje_habitaciones.select_related('habitacion__tipo')]
+        staff = self.staff.filter(habitacion__in=habitaciones).count()
+        return max(sum(h.tipo.capacidad for h in habitaciones) - staff, 0)
+
     @property
     def lugares_disponibles(self):
         if self.capacidad_maxima == 0:
@@ -97,6 +119,28 @@ class ViajeHabitacion(models.Model):
 
     def __str__(self):
         return f'{self.habitacion} — {self.viaje.nombre}'
+
+
+class StaffViaje(models.Model):
+    """Coordinador y operador del viaje, con la habitación donde se hospedan."""
+    PUESTOS = [('coordinador', 'Coordinador(a)'), ('operador', 'Operador')]
+
+    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='staff')
+    puesto = models.CharField('Puesto', max_length=20, choices=PUESTOS)
+    nombre = models.CharField('Nombre', max_length=80, blank=True)
+    habitacion = models.ForeignKey(
+        'hoteles.Habitacion', on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Habitación', related_name='staff',
+    )
+
+    class Meta:
+        verbose_name = 'Staff del viaje'
+        verbose_name_plural = 'Staff del viaje'
+        unique_together = ['viaje', 'puesto']
+        ordering = ['puesto']
+
+    def __str__(self):
+        return f'{self.get_puesto_display()}: {self.nombre}' if self.nombre else self.get_puesto_display()
 
 
 class PuntoAbordaje(models.Model):

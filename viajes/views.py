@@ -7,9 +7,9 @@ from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
-from .models import Viaje, ViajeHabitacion
+from .models import StaffViaje, Viaje, ViajeHabitacion
 from .forms import ViajeForm, ViajeHabitacionForm, PuntoAbordajeFormSet, PreciosTipoForm
-from .lista_viajeros import codigo_sugerido, generar_lista_viajeros, habitaciones_con_lugares
+from .lista_viajeros import codigo_sugerido, generar_lista_viajeros
 
 
 class ViajeListView(LoginRequiredMixin, ListView):
@@ -32,6 +32,22 @@ class ViajeListView(LoginRequiredMixin, ListView):
         ctx['q'] = self.request.GET.get('q', '')
         ctx['activo'] = self.request.GET.get('activo', '')
         return ctx
+
+
+def _habitaciones_para_staff(viaje):
+    """[(habitación, lugares que no ocupan los viajeros)]"""
+    ocupados = viaje.ocupados_por_habitacion(con_staff=False)
+    return [
+        (vh.habitacion, max(vh.habitacion.tipo.capacidad - ocupados[vh.habitacion_id], 0))
+        for vh in (viaje.viaje_habitaciones.select_related('habitacion__tipo')
+                   .order_by('habitacion__tipo__capacidad', 'habitacion__tipo__nombre', 'habitacion__numero'))
+    ]
+
+
+def _puestos_staff(viaje):
+    """[(puesto, nombre del puesto, StaffViaje o None)]"""
+    actuales = {s.puesto: s for s in viaje.staff.all()}
+    return [(clave, texto, actuales.get(clave)) for clave, texto in StaffViaje.PUESTOS]
 
 
 class ViajeDetailView(LoginRequiredMixin, DetailView):
@@ -72,7 +88,8 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
 
         ctx['puntos_abordaje'] = self.object.puntos_abordaje.all()
         ctx['lista_codigo'] = codigo_sugerido(self.object)
-        ctx['lista_habitaciones'] = habitaciones_con_lugares(self.object)
+        ctx['staff_puestos'] = _puestos_staff(self.object)
+        ctx['staff_habitaciones'] = _habitaciones_para_staff(self.object)
         from hoteles.models import TipoHabitacion, Habitacion
         ctx['tipos_habitacion'] = TipoHabitacion.objects.all()
         ya_asignadas = self.object.viaje_habitaciones.values_list('habitacion_id', flat=True)
@@ -82,7 +99,7 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
             self.object.reservaciones
             .exclude(estado='cancelada')
             .values_list('habitacion_id', flat=True)
-        )
+        ) | set(self.object.staff.values_list('habitacion_id', flat=True))
         grupos = defaultdict(lambda: {
             'tipo': None, 'habitaciones': [], 'total': 0, 'reservadas': 0, 'disponibles': 0
         })
@@ -106,13 +123,8 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
         for g in grupos.values():
             g['precio'] = precios.get(g['tipo'].pk)
         ctx['precios_tipo'] = sorted(precios.values(), key=lambda p: (p.tipo_habitacion.capacidad, p.tipo_habitacion.nombre))
-        total_capacidad = sum(
-            vh.habitacion.tipo.capacidad
-            for g in grupos.values()
-            for vh in g['habitaciones']
-        )
         ctx['total_viajeros'] = viajeros_qs.count()
-        ctx['cupo'] = self.object.capacidad_maxima if self.object.capacidad_maxima > 0 else total_capacidad
+        ctx['cupo'] = self.object.capacidad_maxima if self.object.capacidad_maxima > 0 else self.object.cupo_por_habitaciones
         ctx['disponibles'] = ctx['cupo'] - ctx['total_viajeros'] if ctx['cupo'] else None
         return ctx
 
@@ -200,7 +212,7 @@ class ViajeHabitacionesView(LoginRequiredMixin, DetailView):
         habitaciones = OrderedDict()
         for vh in (self.object.viaje_habitaciones.select_related('habitacion__tipo')
                    .order_by('habitacion__nombre_hotel', 'habitacion__numero')):
-            habitaciones[vh.habitacion_id] = {'habitacion': vh.habitacion, 'ocupantes': [], 'reservaciones': []}
+            habitaciones[vh.habitacion_id] = {'habitacion': vh.habitacion, 'ocupantes': [], 'reservaciones': [], 'staff': []}
         ocupantes = (ClienteReservacion.objects
                      .filter(reservacion__viaje=self.object, reservacion__habitacion__isnull=False)
                      .exclude(reservacion__estado='cancelada')
@@ -208,13 +220,16 @@ class ViajeHabitacionesView(LoginRequiredMixin, DetailView):
                      .order_by('reservacion__creado', '-es_titular', 'pk'))
         for cr in ocupantes:
             h = cr.reservacion.habitacion
-            g = habitaciones.setdefault(h.pk, {'habitacion': h, 'ocupantes': [], 'reservaciones': []})
+            g = habitaciones.setdefault(h.pk, {'habitacion': h, 'ocupantes': [], 'reservaciones': [], 'staff': []})
             g['ocupantes'].append(cr)
             if cr.reservacion not in g['reservaciones']:
                 g['reservaciones'].append(cr.reservacion)
+        for s in self.object.staff.select_related('habitacion__tipo'):
+            if s.habitacion_id in habitaciones:
+                habitaciones[s.habitacion_id]['staff'].append(s)
         for g in habitaciones.values():
             g['capacidad'] = g['habitacion'].tipo.capacidad
-            g['num_ocupantes'] = len(g['ocupantes'])
+            g['num_ocupantes'] = len(g['ocupantes']) + len(g['staff'])
             g['lugares_libres'] = max(g['capacidad'] - g['num_ocupantes'], 0)
             g['llena'] = g['num_ocupantes'] >= g['capacidad']
             g['compartida'] = len(g['reservaciones']) > 1
@@ -256,13 +271,15 @@ def viaje_habitacion_editar(request, pk, vh_pk):
     viaje = get_object_or_404(Viaje, pk=pk)
     vh = get_object_or_404(ViajeHabitacion, pk=vh_pk, viaje=viaje)
     if request.method == 'POST':
-        form = ViajeHabitacionForm(request.POST, instance=vh)
+        habitacion_anterior = vh.habitacion_id
+        form = ViajeHabitacionForm(viaje=viaje, data=request.POST, instance=vh)
         if form.is_valid():
-            form.save()
+            vh = form.save()
+            viaje.staff.filter(habitacion_id=habitacion_anterior).update(habitacion=vh.habitacion)
             messages.success(request, 'Habitación actualizada.')
             return redirect('viajes:detalle', pk=viaje.pk)
     else:
-        form = ViajeHabitacionForm(instance=vh)
+        form = ViajeHabitacionForm(viaje=viaje, instance=vh)
     return render(request, 'viajes/habitacion_form.html', {
         'form': form, 'viaje': viaje, 'titulo': f'Editar habitación — {vh.habitacion}'
     })
@@ -274,8 +291,13 @@ def viaje_habitacion_quitar(request, pk, vh_pk):
     vh = get_object_or_404(ViajeHabitacion, pk=vh_pk, viaje=viaje)
     if request.method == 'POST':
         nombre = str(vh.habitacion)
+        sin_lugar = list(viaje.staff.filter(habitacion=vh.habitacion))
+        viaje.staff.filter(habitacion=vh.habitacion).update(habitacion=None)
         vh.delete()
         messages.success(request, f'Habitación {nombre} quitada del viaje.')
+        if sin_lugar:
+            messages.warning(request, 'Se quedó sin habitación: ' + ', '.join(str(s) for s in sin_lugar)
+                             + '. Asígnale otra en Habitación Staff.')
     return redirect('viajes:detalle', pk=viaje.pk)
 
 
@@ -371,17 +393,39 @@ def viaje_habitacion_agregar_ajax(request, pk):
 
 
 @login_required
-def lista_viajeros_pdf(request, pk):
-    """PDF de la lista de viajeros; el coordinador y el operador se eligen al imprimir."""
+def staff_guardar(request, pk):
+    """Guarda dónde se hospedan el coordinador y el operador del viaje."""
     viaje = get_object_or_404(Viaje, pk=pk)
-    habitaciones = {str(h.pk): h for h, _ in habitaciones_con_lugares(viaje)}
-    personal = []
-    for campo, puesto in (('coordinador', 'COORDINADOR(A)'), ('operador', 'OPERADOR')):
-        lugar = request.GET.get(f'{campo}_hab', '')
-        if lugar == 'sin' or lugar in habitaciones:
-            nombre = request.GET.get(campo, '').strip()[:80]
-            personal.append((puesto, nombre, habitaciones.get(lugar)))
-    pdf = generar_lista_viajeros(viaje, request.GET.get('codigo', '').strip()[:15], personal)
+    if request.method != 'POST':
+        return redirect('viajes:detalle', pk=viaje.pk)
+    opciones = {str(h.pk): (h, libres) for h, libres in _habitaciones_para_staff(viaje)}
+    elegidos, por_habitacion = {}, {}
+    for puesto, _ in StaffViaje.PUESTOS:
+        lugar = request.POST.get(f'{puesto}_hab', '')
+        if lugar != 'sin' and lugar not in opciones:
+            continue  # "No asignado"
+        habitacion = opciones[lugar][0] if lugar in opciones else None
+        elegidos[puesto] = {'nombre': request.POST.get(puesto, '').strip()[:80], 'habitacion': habitacion}
+        if habitacion:
+            por_habitacion[lugar] = por_habitacion.get(lugar, 0) + 1
+    for lugar, personas in por_habitacion.items():
+        habitacion, libres = opciones[lugar]
+        if personas > libres:
+            messages.error(request, f'No se guardó el staff: {habitacion} solo tiene {libres} lugar(es) libre(s).')
+            return redirect('viajes:detalle', pk=viaje.pk)
+    with transaction.atomic():
+        viaje.staff.exclude(puesto__in=elegidos).delete()
+        for puesto, datos in elegidos.items():
+            StaffViaje.objects.update_or_create(viaje=viaje, puesto=puesto, defaults=datos)
+    messages.success(request, 'Staff del viaje guardado.')
+    return redirect('viajes:detalle', pk=viaje.pk)
+
+
+@login_required
+def lista_viajeros_pdf(request, pk):
+    """PDF de la lista de viajeros, con el staff guardado en el viaje."""
+    viaje = get_object_or_404(Viaje, pk=pk)
+    pdf = generar_lista_viajeros(viaje, request.GET.get('codigo', '').strip()[:15])
     respuesta = HttpResponse(pdf, content_type='application/pdf')
     respuesta['Content-Disposition'] = f'inline; filename="lista_viajeros_{viaje.pk}.pdf"'
     return respuesta

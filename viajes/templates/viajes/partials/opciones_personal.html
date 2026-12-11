@@ -1,4 +1,0 @@
-<option value="">No incluir</option>
-<option value="sin">{% if viaje.es_viaje_dia %}Incluir al final{% else %}Incluir sin habitación{% endif %}</option>
-{% for h, libres in lista_habitaciones %}<option value="{{ h.pk }}">{{ h.tipo.nombre }} {{ h.numero }} ({% if libres %}{{ libres }} libre{{ libres|pluralize }}{% else %}llena{% endif %})</option>
-{% endfor %}

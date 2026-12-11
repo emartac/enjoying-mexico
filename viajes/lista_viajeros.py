@@ -1,5 +1,5 @@
 """Lista de viajeros de un viaje en PDF, agrupada por habitación y lista para imprimir."""
-from collections import Counter, OrderedDict
+from collections import OrderedDict
 
 from fpdf import FPDF
 
@@ -32,27 +32,11 @@ def etiqueta_habitacion(habitacion):
     return f'{habitacion.tipo.nombre} {habitacion.numero}'
 
 
-def habitaciones_con_lugares(viaje):
-    """[(habitación, lugares libres)] del viaje, para ubicar al coordinador y al operador."""
-    from reservaciones.models import ClienteReservacion
-    ocupados = Counter(
-        ClienteReservacion.objects
-        .filter(reservacion__viaje=viaje, reservacion__habitacion__isnull=False)
-        .exclude(reservacion__estado='cancelada')
-        .values_list('reservacion__habitacion_id', flat=True))
-    return [
-        (vh.habitacion, max(vh.habitacion.tipo.capacidad - ocupados[vh.habitacion_id], 0))
-        for vh in (viaje.viaje_habitaciones.select_related('habitacion__tipo')
-                   .order_by('habitacion__tipo__capacidad', 'habitacion__tipo__nombre', 'habitacion__numero'))
-    ]
-
-
-def grupos_de_viajeros(viaje, personal=()):
+def grupos_de_viajeros(viaje):
     """Grupos para la lista: [{'etiqueta', 'hotel', 'filas': [(número, nombre, teléfono)]}].
 
     Un grupo por habitación (aunque la compartan varias reservaciones); en viajes
-    de un día, uno por reservación. `personal` es [(puesto, nombre, habitación o None)]
-    y va sin numerar, como el coordinador y el operador."""
+    de un día, uno por reservación. El coordinador y el operador van sin numerar."""
     from reservaciones.models import ClienteReservacion
     grupos = OrderedDict()
     viajeros = (ClienteReservacion.objects
@@ -71,8 +55,10 @@ def grupos_de_viajeros(viaje, personal=()):
         grupo = grupos.setdefault(clave, {'etiqueta': etiqueta, 'hotel': hotel, 'personas': []})
         grupo['personas'].append((str(cr.cliente), cr.cliente.telefono, False))
 
-    for puesto, nombre, habitacion in personal:
-        texto = f'{puesto}: {nombre}' if nombre else puesto
+    for staff in viaje.staff.select_related('habitacion__tipo'):
+        puesto = staff.get_puesto_display().upper()
+        texto = f'{puesto}: {staff.nombre}' if staff.nombre else puesto
+        habitacion = None if viaje.es_viaje_dia else staff.habitacion
         if habitacion:
             clave, etiqueta, hotel = ('hab', habitacion.pk), etiqueta_habitacion(habitacion), habitacion.nombre_hotel
         else:
@@ -163,8 +149,8 @@ class PDFListaViajeros(FPDF):
         self.set_y(y + alto)
 
 
-def generar_lista_viajeros(viaje, codigo='', personal=()):
-    grupos = grupos_de_viajeros(viaje, personal)
+def generar_lista_viajeros(viaje, codigo=''):
+    grupos = grupos_de_viajeros(viaje)
     pdf = PDFListaViajeros(viaje, codigo or codigo_sugerido(viaje))
     pdf.set_title(f'Lista de viajeros - {viaje.nombre}')
     # Con un solo hotel se dice una vez arriba; con varios, en cada habitación

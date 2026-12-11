@@ -1,6 +1,6 @@
 {% comment %}
 Ventana para imprimir la lista de viajeros (PDF).
-Requiere en el contexto: viaje, lista_codigo, lista_habitaciones [(habitación, lugares libres)].
+Requiere en el contexto: viaje, lista_codigo.
 {% endcomment %}
 <div class="modal fade" id="modalListaViajeros" tabindex="-1" aria-labelledby="modalListaViajerosLabel" aria-hidden="true">
   <div class="modal-dialog">
@@ -14,35 +14,9 @@ Requiere en el contexto: viaje, lista_codigo, lista_habitaciones [(habitación, 
           <label class="form-label" for="lv-codigo">Código del viaje</label>
           <input type="text" class="form-control" id="lv-codigo" name="codigo" value="{{ lista_codigo }}" maxlength="15">
         </div>
-        <fieldset class="mb-3">
-          <legend class="fs-6 mb-1">Coordinador(a)</legend>
-          <div class="row g-2">
-            <div class="col-sm-6">
-              <label class="form-label small text-muted mb-1" for="lv-coord-hab">Dónde va</label>
-              <select class="form-select" id="lv-coord-hab" name="coordinador_hab">{% include 'viajes/partials/opciones_personal.html' %}</select>
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label small text-muted mb-1" for="lv-coord-nombre">Nombre (opcional)</label>
-              <input type="text" class="form-control" id="lv-coord-nombre" name="coordinador" maxlength="80">
-            </div>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend class="fs-6 mb-1">Operador</legend>
-          <div class="row g-2">
-            <div class="col-sm-6">
-              <label class="form-label small text-muted mb-1" for="lv-oper-hab">Dónde va</label>
-              <select class="form-select" id="lv-oper-hab" name="operador_hab">{% include 'viajes/partials/opciones_personal.html' %}</select>
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label small text-muted mb-1" for="lv-oper-nombre">Nombre (opcional)</label>
-              <input type="text" class="form-control" id="lv-oper-nombre" name="operador" maxlength="80">
-            </div>
-          </div>
-        </fieldset>
-        {% if not viaje.es_viaje_dia %}
-        <p class="small text-muted mt-3 mb-0">Esto solo cambia la lista impresa: no aparta el lugar en la habitación.</p>
-        {% endif %}
+        <p class="small text-muted mb-0">
+          El coordinador y el operador salen en la lista si los capturas en <strong>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</strong>.
+        </p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>

@@ -149,8 +149,8 @@ class ViajeHabitacionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         from hoteles.models import Habitacion
         qs = Habitacion.objects.select_related('tipo').order_by('nombre_hotel', 'numero')
-        if viaje and not self.instance.pk:
-            ya_asignadas = viaje.viaje_habitaciones.values_list('habitacion_id', flat=True)
+        if viaje:
+            ya_asignadas = viaje.viaje_habitaciones.exclude(pk=self.instance.pk).values_list('habitacion_id', flat=True)
             qs = qs.exclude(pk__in=ya_asignadas)
         self.fields['habitacion'].queryset = qs
         self.fields['habitacion'].label_from_instance = lambda h: f'{h.nombre_hotel} — Hab. {h.numero} ({h.tipo.nombre}, {h.num_camas} cama(s))'
