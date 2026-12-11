@@ -34,9 +34,11 @@
         {% else %}
         <tr><td style="color:#666;width:40%">Alojamiento</td><td><strong>Viaje de un día</strong></td></tr>
         {% endif %}
+        {% if reservacion.habitacion %}
         <tr><td style="color:#666">Check-in</td><td>{{ reservacion.fecha_checkin|date:"d/m/Y" }}</td></tr>
         <tr><td style="color:#666">Check-out</td><td>{{ reservacion.fecha_checkout|date:"d/m/Y" }}</td></tr>
         <tr><td style="color:#666">Noches</td><td>{{ reservacion.noches }}</td></tr>
+        {% endif %}
       </table>
     </div>
 

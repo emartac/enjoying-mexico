@@ -1,3 +1,4 @@
+import datetime
 from django.db import models
 from django.core.validators import MinValueValidator
 
@@ -8,6 +9,10 @@ class Viaje(models.Model):
     descripcion = models.TextField('Descripción', blank=True)
     fecha_salida = models.DateField('Fecha de salida')
     fecha_regreso = models.DateField('Fecha de regreso')
+    # Solo si son menos que las noches del viaje (por ejemplo, si sale de noche)
+    noches_hotel = models.PositiveSmallIntegerField(
+        'Noches de alojamiento', null=True, blank=True,
+        help_text='Vacío = todas las noches del viaje. Si sale de noche, pon una menos.')
     precio_por_persona = models.DecimalField(
         'Precio por persona (MXN)', max_digits=10, decimal_places=2,
         validators=[MinValueValidator(0)], default=0,
@@ -40,20 +45,41 @@ class Viaje(models.Model):
     def es_viaje_dia(self):
         return self.fecha_salida == self.fecha_regreso
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        # Las reservaciones guardan su check-in y check-out: que sigan a las del viaje
+        self.reservaciones.update(fecha_checkin=self.checkin, fecha_checkout=self.checkout)
+
+    @property
+    def noches_viaje(self):
+        return max((self.fecha_regreso - self.fecha_salida).days, 0)
+
+    @property
+    def checkin(self):
+        """Con menos noches de hotel, las de carretera son las primeras (sale de noche)."""
+        if self.noches_hotel and self.noches_hotel < self.noches_viaje:
+            return self.fecha_regreso - datetime.timedelta(days=self.noches_hotel)
+        return self.fecha_salida
+
+    @property
+    def checkout(self):
+        return self.fecha_regreso
+
     @property
     def noches(self):
-        return max((self.fecha_regreso - self.fecha_salida).days, 0)
+        """Noches de hotel (no cuenta las que se viaja en carretera)."""
+        return max((self.checkout - self.checkin).days, 0)
 
     @property
     def duracion_dias(self):
         """Días del viaje contando salida y regreso: del 4 al 6 = 3 días."""
-        return self.noches + 1
+        return self.noches_viaje + 1
 
     @property
     def duracion_texto(self):
-        if self.noches == 0:
+        if self.es_viaje_dia:
             return '1 día'
-        return f'{self.duracion_dias} días / {self.noches} noche{"s" if self.noches > 1 else ""}'
+        return f'{self.duracion_dias} días / {self.noches} noche{"s" if self.noches != 1 else ""}'
 
     @property
     def ocupacion_actual(self):

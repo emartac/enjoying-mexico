@@ -273,3 +273,53 @@ class ListaViajerosTests(TestCase):
         r = self.client.post(reverse('viajes:habitacion_editar', args=[self.viaje.pk, vh.pk]), {'habitacion': self.d1.pk})
         self.assertEqual(r.status_code, 200)
         self.assertIn('habitacion', r.context['form'].errors)
+
+
+class HospedajeTests(TestCase):
+    """Viajes que salen de noche: menos noches de hotel que de viaje."""
+    setUp = PreciosPorTipoTests.setUp
+    _datos_viaje = PreciosPorTipoTests._datos_viaje
+
+    def _crear(self, **extra):
+        r = self.client.post(reverse('viajes:crear'), self._datos_viaje(**extra))
+        return r, Viaje.objects.first()
+
+    def test_sin_capturar_usa_las_fechas_del_viaje(self):
+        _, viaje = self._crear()
+        self.assertEqual(viaje.duracion_texto, '3 días / 2 noches')
+        self.assertEqual((viaje.checkin, viaje.checkout), (viaje.fecha_salida, viaje.fecha_regreso))
+
+    def test_salida_nocturna_descuenta_la_noche_en_carretera(self):
+        _, viaje = self._crear(noches_hotel='1')
+        self.assertEqual(viaje.duracion_texto, '3 días / 1 noche')
+        self.assertEqual((str(viaje.checkin), str(viaje.checkout)), ('2027-03-02', '2027-03-03'))
+
+    def test_todas_las_noches_se_guarda_vacio(self):
+        _, viaje = self._crear(noches_hotel='2')
+        self.assertIsNone(viaje.noches_hotel)
+
+    def test_noches_fuera_de_rango(self):
+        for noches in ('0', '3'):
+            r, viaje = self._crear(noches_hotel=noches)
+            self.assertEqual(r.status_code, 200, noches)
+            self.assertContains(r, 'Debe ser de 1 a 2')
+            self.assertIsNone(viaje)
+
+    def test_corregir_el_viaje_actualiza_reservaciones_y_correo(self):
+        from django.core import mail
+        _, viaje = self._crear()
+        hab = Habitacion.objects.create(nombre_hotel='Hotel', tipo=self.doble, numero='1')
+        ViajeHabitacion.objects.create(viaje=viaje, habitacion=hab)
+        ana = Cliente.objects.create(nombre='Ana', apellido='P', email='a@x.com', telefono='1')
+        self.client.post(reverse('reservaciones:crear'), {
+            'viaje': viaje.pk, 'habitacion': hab.pk, 'estado': 'confirmada', 'clientes': ana.pk, 'titular': ana.pk})
+        res = Reservacion.objects.get()
+        self.assertEqual(res.noches, 2)
+        self.client.post(reverse('viajes:editar', args=[viaje.pk]), self._datos_viaje(noches_hotel='1'))
+        res.refresh_from_db()
+        self.assertEqual((str(res.fecha_checkin), res.noches), ('2027-03-02', 1))
+        self.client.post(reverse('reservaciones:enviar_email', args=[res.pk]))
+        cuerpo = mail.outbox[-1].body
+        self.assertIn('Check-in</td><td>02/03/2027', cuerpo)
+        self.assertIn('Noches</td><td>1</td>', cuerpo)
+        self.assertContains(self.client.get(reverse('viajes:detalle', args=[viaje.pk])), '02/03/2027 al 03/03/2027')

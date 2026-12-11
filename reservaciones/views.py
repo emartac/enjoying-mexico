@@ -287,8 +287,8 @@ class ClientesReservacionMixin:
         if not self._validar_clientes(form, seleccion):
             return self.form_invalid(form)
         viaje = form.cleaned_data['viaje']
-        form.instance.fecha_checkin = viaje.fecha_salida
-        form.instance.fecha_checkout = viaje.fecha_regreso
+        form.instance.fecha_checkin = viaje.checkin
+        form.instance.fecha_checkout = viaje.checkout
         with transaction.atomic():
             response = super().form_valid(form)
             self._guardar_clientes(self.object, seleccion)

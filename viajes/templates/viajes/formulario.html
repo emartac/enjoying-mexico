@@ -135,6 +135,15 @@ document.addEventListener('DOMContentLoaded', function () {
   var inputPrecio   = document.getElementById('id_precio_por_persona');
   var inputFrecuente = document.getElementById('id_precio_frecuente');
   var cardPreciosTipo = document.getElementById('card-precios-tipo');
+  var colNoches = document.getElementById('col-noches-hotel');
+  var inputNoches = document.getElementById('id_noches_hotel');
+
+  // Noches de alojamiento: el máximo y lo que se sugiere son las noches del viaje
+  function actualizarNoches() {
+    var noches = Math.round((Date.parse(inputRegreso.value) - Date.parse(inputSalida.value)) / 86400000);
+    inputNoches.placeholder = noches > 0 ? noches + ' (todas)' : '';
+    if (noches > 0) inputNoches.max = noches; else inputNoches.removeAttribute('max');
+  }
 
   function actualizarPrecios() {
     var s = inputSalida.value, r = inputRegreso.value;
@@ -143,6 +152,8 @@ document.addEventListener('DOMContentLoaded', function () {
     inputFrecuente.disabled = !esUnDia;
     // Viaje de un día: precio único. Varios días: precio por tipo de habitación.
     cardPreciosTipo.style.display = esUnDia ? 'none' : '';
+    colNoches.style.visibility = esUnDia ? 'hidden' : '';
+    actualizarNoches();
     if (!esUnDia) {
       inputPrecio.value    = '0';
       inputFrecuente.value = '';

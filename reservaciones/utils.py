@@ -101,10 +101,11 @@ def generar_pdf_reservacion(request, reservacion):
             camas += f' + {reservacion.camas_extra} cama(s) extra'
         pdf.fila_dato('Camas', camas)
         pdf.fila_dato('Capacidad', f'{reservacion.habitacion.tipo.capacidad} persona(s)')
+        pdf.fila_dato('Check-in', reservacion.fecha_checkin.strftime('%d/%m/%Y'))
+        pdf.fila_dato('Check-out', reservacion.fecha_checkout.strftime('%d/%m/%Y'))
+        pdf.fila_dato('Noches', str(reservacion.noches))
     else:
         pdf.fila_dato('Alojamiento', 'Viaje de un día (sin hospedaje)')
-    pdf.fila_dato('Fecha salida', reservacion.fecha_checkin.strftime('%d/%m/%Y'))
-    pdf.fila_dato('Fecha regreso', reservacion.fecha_checkout.strftime('%d/%m/%Y'))
     pdf.ln(4)
 
     # Pasajeros y precios en una sola tabla

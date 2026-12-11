@@ -8,10 +8,11 @@ from .models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio, PuntoAbordaje
 class ViajeForm(forms.ModelForm):
     class Meta:
         model = Viaje
-        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'imagen_pase', 'activo']
+        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'noches_hotel', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'imagen_pase', 'activo']
         widgets = {
             'fecha_salida': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'fecha_regreso': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'noches_hotel': forms.NumberInput(attrs={'min': 1}),
             'descripcion': forms.Textarea(attrs={'rows': 3}),
             'incluye': forms.Textarea(attrs={'rows': 3}),
         }
@@ -23,11 +24,21 @@ class ViajeForm(forms.ModelForm):
         if fecha_salida and fecha_regreso and fecha_regreso > fecha_salida:
             cleaned_data['precio_por_persona'] = 0
             cleaned_data['precio_frecuente'] = None
+            self._revisar_hotel(cleaned_data, fecha_salida, fecha_regreso)
         else:
+            cleaned_data['noches_hotel'] = None
             cleaned_data['costo_cama_extra'] = None  # en viajes de un día no hay hospedaje
             if not cleaned_data.get('precio_por_persona'):
                 cleaned_data['precio_por_persona'] = 0
         return cleaned_data
+
+    def _revisar_hotel(self, datos, fecha_salida, fecha_regreso):
+        noches = datos.get('noches_hotel')
+        total = (fecha_regreso - fecha_salida).days
+        if noches is not None and not 1 <= noches <= total:
+            self.add_error('noches_hotel', f'Debe ser de 1 a {total}: el viaje tiene {total} noche(s).')
+        elif noches == total:
+            datos['noches_hotel'] = None  # todas: sigue a las fechas si cambian
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -44,9 +55,10 @@ class ViajeForm(forms.ModelForm):
             ),
             'destino',
             Row(
-                Column('fecha_salida', css_class='col-md-4'),
-                Column('fecha_regreso', css_class='col-md-4'),
-                Column('activo', css_class='col-md-4 d-flex align-items-center pt-3'),
+                Column('fecha_salida', css_class='col-md-3'),
+                Column('fecha_regreso', css_class='col-md-3'),
+                Column('noches_hotel', css_class='col-md-4', css_id='col-noches-hotel'),
+                Column('activo', css_class='col-md-2 d-flex align-items-center pt-3'),
             ),
             Row(
                 Column('precio_por_persona', css_class='col-md-6'),
