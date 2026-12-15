@@ -8,11 +8,12 @@ from .models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio, PuntoAbordaje
 class ViajeForm(forms.ModelForm):
     class Meta:
         model = Viaje
-        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'noches_hotel', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'recomendaciones', 'imagen_pase', 'activo']
+        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'noches_hotel', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'fecha_limite_pago', 'costo_cama_extra', 'incluye', 'descripcion', 'recomendaciones', 'imagen_pase', 'activo']
         widgets = {
             'fecha_salida': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'fecha_regreso': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'noches_hotel': forms.NumberInput(attrs={'min': 1}),
+            'fecha_limite_pago': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'descripcion': forms.Textarea(attrs={'rows': 3}),
             'incluye': forms.Textarea(attrs={'rows': 3}),
             'recomendaciones': forms.Textarea(attrs={
@@ -23,6 +24,9 @@ class ViajeForm(forms.ModelForm):
         cleaned_data = super().clean()
         fecha_salida = cleaned_data.get('fecha_salida')
         fecha_regreso = cleaned_data.get('fecha_regreso')
+        limite = cleaned_data.get('fecha_limite_pago')
+        if limite and fecha_salida and limite > fecha_salida:
+            self.add_error('fecha_limite_pago', 'Debe ser antes de la salida del viaje (o el mismo día).')
         if fecha_salida and fecha_regreso and fecha_regreso > fecha_salida:
             cleaned_data['precio_por_persona'] = 0
             cleaned_data['precio_frecuente'] = None
@@ -63,8 +67,9 @@ class ViajeForm(forms.ModelForm):
                 Column('activo', css_class='col-md-2 d-flex align-items-center pt-3'),
             ),
             Row(
-                Column('precio_por_persona', css_class='col-md-6'),
-                Column('precio_frecuente', css_class='col-md-6'),
+                Column('precio_por_persona', css_class='col-md-4'),
+                Column('precio_frecuente', css_class='col-md-4'),
+                Column('fecha_limite_pago', css_class='col-md-4'),
             ),
             Row(
                 Column('incluye', css_class='col-md-6'),

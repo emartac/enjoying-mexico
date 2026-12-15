@@ -21,6 +21,9 @@ class Viaje(models.Model):
         'Precio viajero frecuente por persona (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],
     )
+    fecha_limite_pago = models.DateField(
+        'Fecha límite de pago', null=True, blank=True,
+        help_text='Opcional. Se muestra en el correo de confirmación de la reservación.')
     incluye = models.TextField('¿Qué incluye?', blank=True, help_text='Lista de servicios incluidos')
     recomendaciones = models.TextField(
         'Recomendaciones', blank=True,

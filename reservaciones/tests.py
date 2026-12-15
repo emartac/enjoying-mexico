@@ -402,6 +402,20 @@ class CopiaOcultaTests(TestCase):
         self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
         self.assertEqual([m.bcc for m in mail.outbox], [['reservaciones@enjoyingmexico.org'], [], []])
 
+    def test_confirmacion_muestra_fecha_limite_de_pago(self):
+        import datetime
+        viaje = self.res.viaje
+        viaje.fecha_limite_pago = viaje.fecha_salida - datetime.timedelta(days=10)
+        viaje.save()
+        self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        self.assertIn(
+            f'Recuerda que el día {viaje.fecha_limite_pago:%d/%m/%Y} es la fecha límite para liquidar tu viaje.',
+            mail.outbox[0].body)
+
+    def test_confirmacion_sin_fecha_limite(self):
+        self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        self.assertNotIn('fecha límite', mail.outbox[0].body)
+
     def test_pases_llevan_recomendaciones(self):
         viaje = self.res.viaje
         viaje.recomendaciones = '- Lleva bloqueador\n\n• Ropa <cómoda>\n'
