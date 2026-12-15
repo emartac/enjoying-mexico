@@ -492,6 +492,17 @@ def enviar_pases_abordaje(request, reservacion):
     else:
         bloque_alojamiento = '<p>Viaje de un día (sin hospedaje)</p>'
 
+    recomendaciones = viaje.lista_recomendaciones
+    if recomendaciones:
+        items = ''.join(f'<li style="margin-bottom:4px">{escape(r)}</li>' for r in recomendaciones)
+        bloque_recomendaciones = (
+            '<h3 style="color:#C94488;margin-bottom:6px">Recomendaciones</h3>'
+            '<div style="background:#fdf2f8;border-left:4px solid #C94488;padding:10px 14px;margin-bottom:16px">'
+            f'<ul style="margin:0;padding-left:18px">{items}</ul></div>'
+        )
+    else:
+        bloque_recomendaciones = ''
+
     lista_pases = ''.join(
         f'<li>{escape(cr.cliente)}{" (titular)" if cr.es_titular else ""}</li>' for cr in clientes_res)
     varios = len(adjuntos) > 1
@@ -520,6 +531,7 @@ def enviar_pases_abordaje(request, reservacion):
             {bloque_puntos}
             <h3 style="color:#C94488;margin-bottom:6px">Alojamiento</h3>
             {bloque_alojamiento}
+            {bloque_recomendaciones}
           </div>
           <div style="background:#f8f9fa;padding:10px 24px;font-size:11px;color:#6c757d;text-align:center;border:1px solid #dee2e6;border-top:none;border-radius:0 0 4px 4px">
             Enjoying Mexico — Sistema de Reservaciones

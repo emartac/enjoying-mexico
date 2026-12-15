@@ -8,13 +8,15 @@ from .models import Viaje, ViajeHabitacion, ViajeHabitacionPrecio, PuntoAbordaje
 class ViajeForm(forms.ModelForm):
     class Meta:
         model = Viaje
-        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'noches_hotel', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'imagen_pase', 'activo']
+        fields = ['nombre', 'destino', 'fecha_salida', 'fecha_regreso', 'noches_hotel', 'capacidad_maxima', 'precio_por_persona', 'precio_frecuente', 'costo_cama_extra', 'incluye', 'descripcion', 'recomendaciones', 'imagen_pase', 'activo']
         widgets = {
             'fecha_salida': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'fecha_regreso': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'noches_hotel': forms.NumberInput(attrs={'min': 1}),
             'descripcion': forms.Textarea(attrs={'rows': 3}),
             'incluye': forms.Textarea(attrs={'rows': 3}),
+            'recomendaciones': forms.Textarea(attrs={
+                'rows': 4, 'placeholder': 'Ej.:\nLleva ropa cómoda y bloqueador\nPresenta tu identificación al abordar'}),
         }
 
     def clean(self):
@@ -68,6 +70,7 @@ class ViajeForm(forms.ModelForm):
                 Column('incluye', css_class='col-md-6'),
                 Column('descripcion', css_class='col-md-6'),
             ),
+            'recomendaciones',
             'imagen_pase',
         )
 

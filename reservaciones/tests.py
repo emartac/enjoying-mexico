@@ -402,6 +402,20 @@ class CopiaOcultaTests(TestCase):
         self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
         self.assertEqual([m.bcc for m in mail.outbox], [['reservaciones@enjoyingmexico.org'], [], []])
 
+    def test_pases_llevan_recomendaciones(self):
+        viaje = self.res.viaje
+        viaje.recomendaciones = '- Lleva bloqueador\n\n• Ropa <cómoda>\n'
+        viaje.save()
+        self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        cuerpo = mail.outbox[0].body
+        self.assertIn('Recomendaciones', cuerpo)
+        self.assertIn('<li style="margin-bottom:4px">Lleva bloqueador</li>', cuerpo)
+        self.assertIn('Ropa &lt;cómoda&gt;', cuerpo)
+
+    def test_pases_sin_recomendaciones_no_muestran_la_seccion(self):
+        self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
+        self.assertNotIn('Recomendaciones', mail.outbox[0].body)
+
     def test_si_falla_el_primero_la_copia_va_en_el_siguiente(self):
         from unittest import mock
         from django.core.mail import EmailMessage

@@ -58,6 +58,7 @@
         {% endif %}
         {% if viaje.incluye %}<hr><p class="fw-semibold mb-1 small">Incluye:</p><p class="text-muted small mb-0">{{ viaje.incluye|linebreaksbr }}</p>{% endif %}
         {% if viaje.descripcion %}<hr><p class="text-muted small mb-0">{{ viaje.descripcion }}</p>{% endif %}
+        {% if viaje.recomendaciones %}<hr><p class="fw-semibold mb-1 small">Recomendaciones <span class="badge bg-light text-muted border fw-normal">van en el correo de pases</span></p><ul class="text-muted small mb-0 ps-3">{% for r in viaje.lista_recomendaciones %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
         <hr>
         <div class="d-flex justify-content-between small mb-1">
           <span class="fw-semibold">Ocupación</span>

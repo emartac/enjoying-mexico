@@ -22,6 +22,9 @@ class Viaje(models.Model):
         null=True, blank=True, validators=[MinValueValidator(0)],
     )
     incluye = models.TextField('¿Qué incluye?', blank=True, help_text='Lista de servicios incluidos')
+    recomendaciones = models.TextField(
+        'Recomendaciones', blank=True,
+        help_text='Qué llevar, vestimenta, avisos, etc. Una por renglón. Se envían en el correo de los pases de abordaje.')
     capacidad_maxima = models.PositiveIntegerField('Capacidad máxima de viajeros', default=0)
     costo_cama_extra = models.DecimalField(
         'Costo por cama extra (MXN)', max_digits=10, decimal_places=2,
@@ -40,6 +43,12 @@ class Viaje(models.Model):
 
     def __str__(self):
         return f'{self.nombre} — {self.destino} ({self.fecha_salida})'
+
+    @property
+    def lista_recomendaciones(self):
+        """Una recomendación por renglón, sin viñetas escritas a mano ni renglones vacíos."""
+        return [r.strip().lstrip('-•*·').strip() for r in self.recomendaciones.splitlines()
+                if r.strip().lstrip('-•*·').strip()]
 
     @property
     def es_viaje_dia(self):
