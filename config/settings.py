@@ -92,7 +92,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+# Solo si existe: el proyecto no tiene estáticos propios y así no sale el aviso W004
+STATICFILES_DIRS = [d for d in [BASE_DIR / 'static'] if d.is_dir()]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Ruta al sitio HTML estático (Enjoying México público)
