@@ -424,10 +424,14 @@ class CopiaOcultaTests(TestCase):
         self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
         self.assertIn('fecha límite', mail.outbox[0].body)
 
-    def test_fecha_limite_ya_pasada_no_se_muestra(self):
-        self._salida_en(3)
+    def test_fecha_limite_ya_pasada_pide_liquidar_antes_de_salir(self):
+        viaje = self._salida_en(3)
         self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
-        self.assertNotIn('fecha límite', mail.outbox[0].body)
+        cuerpo = mail.outbox[0].body
+        self.assertNotIn('fecha límite', cuerpo)
+        self.assertIn(
+            f'Recuerda que tu viaje debe quedar liquidado antes de la salida, el día {viaje.fecha_salida:%d/%m/%Y}.',
+            cuerpo)
 
     def test_pases_llevan_recomendaciones(self):
         viaje = self.res.viaje
