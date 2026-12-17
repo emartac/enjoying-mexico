@@ -402,17 +402,30 @@ class CopiaOcultaTests(TestCase):
         self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
         self.assertEqual([m.bcc for m in mail.outbox], [['reservaciones@enjoyingmexico.org'], [], []])
 
-    def test_confirmacion_muestra_fecha_limite_de_pago(self):
-        import datetime
+    def _salida_en(self, dias):
+        from django.utils import timezone
         viaje = self.res.viaje
-        viaje.fecha_limite_pago = viaje.fecha_salida - datetime.timedelta(days=10)
+        viaje.fecha_salida = timezone.localdate() + datetime.timedelta(days=dias)
+        viaje.fecha_regreso = viaje.fecha_salida + datetime.timedelta(days=2)
         viaje.save()
+        return viaje
+
+    def test_fecha_limite_es_una_semana_antes_de_la_salida(self):
+        viaje = self._salida_en(30)
+        limite = viaje.fecha_salida - datetime.timedelta(days=7)
+        self.assertEqual(viaje.fecha_limite_pago, limite)
         self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
         self.assertIn(
-            f'Recuerda que el día {viaje.fecha_limite_pago:%d/%m/%Y} es la fecha límite para liquidar tu viaje.',
+            f'Recuerda que el día {limite:%d/%m/%Y} es la fecha límite para liquidar tu viaje.',
             mail.outbox[0].body)
 
-    def test_confirmacion_sin_fecha_limite(self):
+    def test_el_mismo_dia_limite_aun_se_muestra(self):
+        self._salida_en(7)
+        self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
+        self.assertIn('fecha límite', mail.outbox[0].body)
+
+    def test_fecha_limite_ya_pasada_no_se_muestra(self):
+        self._salida_en(3)
         self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
         self.assertNotIn('fecha límite', mail.outbox[0].body)
 

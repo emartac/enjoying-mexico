@@ -1,5 +1,6 @@
 import datetime
 from django.db import models
+from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 
@@ -21,9 +22,6 @@ class Viaje(models.Model):
         'Precio viajero frecuente por persona (MXN)', max_digits=10, decimal_places=2,
         null=True, blank=True, validators=[MinValueValidator(0)],
     )
-    fecha_limite_pago = models.DateField(
-        'Fecha límite de pago', null=True, blank=True,
-        help_text='Opcional. Se muestra en el correo de confirmación de la reservación.')
     incluye = models.TextField('¿Qué incluye?', blank=True, help_text='Lista de servicios incluidos')
     recomendaciones = models.TextField(
         'Recomendaciones', blank=True,
@@ -46,6 +44,19 @@ class Viaje(models.Model):
 
     def __str__(self):
         return f'{self.nombre} — {self.destino} ({self.fecha_salida})'
+
+    DIAS_LIMITE_PAGO = 7
+
+    @property
+    def fecha_limite_pago(self):
+        """Regla de la agencia: se liquida una semana antes de la salida."""
+        return self.fecha_salida - datetime.timedelta(days=self.DIAS_LIMITE_PAGO)
+
+    @property
+    def fecha_limite_pago_vigente(self):
+        """La fecha límite, o None si ya pasó (no tiene caso recordarla)."""
+        limite = self.fecha_limite_pago
+        return limite if limite >= timezone.localdate() else None
 
     @property
     def lista_recomendaciones(self):
