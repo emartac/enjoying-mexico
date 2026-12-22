@@ -16,17 +16,17 @@ PAYPAL = 'paypal.me/enjoyingmx'
 
 TITULAR_CUENTAS = 'Adhara Jalpa Flores'
 
-# logo: archivo dentro de /img/iconospagos/ del sitio público.
+# logo: archivo dentro de /img/iconospagos/ del sitio público; color: el del texto en el PDF (RGB).
 # En cada dato, 'copiar' es el valor sin espacios ni guiones (para el botón Copiar).
 CUENTAS = [
-    {'banco': 'BBVA', 'logo': 'bancomerlogo.png', 'datos': [
+    {'banco': 'BBVA', 'logo': 'bancomerlogo.png', 'color': (31, 96, 168), 'datos': [
         {'etiqueta': 'Cuenta', 'valor': '0470820490'},
         {'etiqueta': 'CLABE', 'valor': '012180004708204902'},
     ]},
-    {'banco': 'Depósito en OXXO', 'logo': 'oxxo.png', 'datos': [
+    {'banco': 'Depósito en OXXO', 'logo': 'oxxo.png', 'color': (232, 140, 30), 'datos': [
         {'etiqueta': 'Tarjeta BBVA', 'valor': '4152 3142 9895 6692'},
     ]},
-    {'banco': 'Santander', 'logo': 'santanderlogo.png', 'datos': [
+    {'banco': 'Santander', 'logo': 'santanderlogo.png', 'color': (204, 0, 0), 'datos': [
         {'etiqueta': 'Cuenta', 'valor': '23-00035585-9'},
         {'etiqueta': 'CLABE', 'valor': '014180230003558594'},
     ]},

@@ -150,3 +150,18 @@ class PDFYCarruselTests(TestCase):
         self.assertContains(resp, 'carruselPortada')
         self.assertContains(resp, reverse('tours:pdf', args=[self.tour.slug]))
         self.assertContains(resp, 'Aparta con <strong>$700.00</strong>')
+
+    def test_pdf_con_varios_dias_fotos_y_textos_largos(self):
+        # Ejercita todas las páginas: itinerario de varias hojas, actividades sin foto,
+        # collage de viajero frecuente y listas largas que pasan a otra hoja
+        DiaItinerario.objects.create(tour=self.tour, dia=2, titulo='Valquirico',
+                                     actividades='\n'.join(f'Actividad {n}' for n in range(1, 8)))
+        for n in range(3, 7):
+            ImagenCarrusel.objects.create(tour=self.tour, imagen=f'tours/carrusel/{n}.jpg', orden=n)
+        self.tour.descripcion = 'Un día increíble con paisajes hermosos. ' * 80
+        self.tour.incluye = '\n'.join(f'Incluye {n}' for n in range(1, 25))
+        self.tour.lugar_salida = '\n'.join(f'Punto {n} - 0{n}:00 AM' for n in range(1, 7))
+        self.tour.save()
+        resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
