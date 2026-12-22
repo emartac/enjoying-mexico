@@ -1,0 +1,193 @@
+{% extends 'tours/public/base_publica.html' %}
+{% block titulo %}Reserva tu viaje y formas de pago | Enjoying México{% endblock %}
+{% block og_titulo %}Reserva tu viaje | Enjoying México{% endblock %}
+{% block og_image %}/img/reservaportada.jpeg{% endblock %}
+{% block descripcion %}Cómo reservar tu viaje con Enjoying México y nuestras formas de pago: depósito, transferencia, OXXO, tarjeta a meses y PayPal.{% endblock %}
+
+{% block extra_head %}
+<style>
+  .em-paso-tarjeta { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); padding: 1.5rem; height: 100%; position: relative; }
+  .em-paso-tarjeta .num { width: 44px; height: 44px; border-radius: 50%; background: var(--em-rosa); color: #fff; font-weight: 700;
+                          display: inline-flex; align-items: center; justify-content: center; margin-bottom: .9rem; }
+  .em-paso-tarjeta h3 { font-size: 1.1rem; }
+  .em-paso-tarjeta p, .em-paso-tarjeta li { color: var(--em-gris); font-size: .92rem; }
+  .em-cuenta { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); overflow: hidden; height: 100%; }
+  .em-cuenta-cabeza { padding: 1rem 1.25rem; display: flex; align-items: center; gap: .75rem; border-bottom: 1px solid var(--em-borde); }
+  .em-cuenta-cabeza img { height: 34px; width: auto; }
+  .em-cuenta-cabeza h3 { font-size: 1rem; margin: 0; }
+  .em-cuenta-cuerpo { padding: 1rem 1.25rem; }
+  .em-dato-pago { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .5rem 0; border-bottom: 1px dashed var(--em-borde); }
+  .em-dato-pago:last-child { border-bottom: 0; }
+  .em-dato-pago .etiqueta { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--em-gris); }
+  .em-dato-pago .valor { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .em-copiar { border: 0; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); border-radius: 8px; font-size: .8rem;
+               padding: .3rem .6rem; white-space: nowrap; }
+  .em-copiar:hover { background: var(--em-rosa); color: #fff; }
+</style>
+{% endblock %}
+
+{% block contenido %}
+<section class="em-pagina-hero">
+  <img src="/img/reservaportada.jpeg" alt="" style="object-position: 50% 60%;">
+  <div class="container">
+    <div class="em-ceja">¿ya elegiste tu viaje?</div>
+    <h1>Reserva tu lugar</h1>
+    <p>¡No te quedes sin lugar! Reservar es muy sencillo: hazlo en línea o visítanos en nuestras oficinas.</p>
+  </div>
+</section>
+
+{# ── Pasos ── #}
+<section class="em-seccion">
+  <div class="container">
+    <div class="text-center mb-5">
+      <div class="em-ceja">paso a paso</div>
+      <h2 class="em-titulo-seccion">Cómo reservar</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-paso-tarjeta">
+          <div class="num">1</div>
+          <h3>Consulta</h3>
+          <p>Contáctanos y confirma la disponibilidad de lugares.</p>
+          <ul class="list-unstyled mb-0">
+            <li class="mb-1"><i class="bi bi-whatsapp me-1 text-success"></i><a href="https://wa.me/525544652641" target="_blank" rel="noopener">55 4465 2641</a></li>
+            <li class="mb-1"><i class="bi bi-geo-alt me-1"></i>Calle Valladolid #50, Roma Norte, CDMX</li>
+            <li><i class="bi bi-clock me-1"></i>Lunes a viernes, 10:00 a 18:00 h</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-paso-tarjeta">
+          <div class="num">2</div>
+          <h3>Aparta</h3>
+          <p>Envíanos los datos de los viajeros: nombre, teléfono y correo.</p>
+          <p>Tus lugares quedan bloqueados por 24 horas. Puedes hacer el pago completo o parcial con cualquiera de nuestras formas de pago.</p>
+          <p class="mb-0">Si tienes problemas con el pago, contáctanos.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-paso-tarjeta">
+          <div class="num">3</div>
+          <h3>Recibe tu reserva</h3>
+          <p>Envíanos la imagen de tu comprobante por WhatsApp, Facebook o Instagram.</p>
+          <p class="mb-0">Te enviaremos tu reservación detallada por correo. Verifica que tus datos estén correctos.</p>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-paso-tarjeta">
+          <div class="num">4</div>
+          <h3>Recibe tu pase de abordar</h3>
+          <p>Cuando completes el pago de tu viaje te enviaremos tu pase de abordar, que deberás presentar el día del viaje.</p>
+          <p class="mb-0"><a href="/terminos.html">Revisa los términos y condiciones</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ── Depósito o transferencia ── #}
+<section class="em-seccion em-seccion-crema" id="formas-de-pago">
+  <div class="container">
+    <div class="text-center mb-5">
+      <div class="em-ceja">formas de pago</div>
+      <h2 class="em-titulo-seccion">Depósito o transferencia</h2>
+      <p class="em-subtitulo mx-auto mb-0">Todas las cuentas están a nombre de <strong>Adhara Jalpa Flores</strong>.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="em-cuenta">
+          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/bancomerlogo.png" alt=""><h3>BBVA</h3></div>
+          <div class="em-cuenta-cuerpo">
+            <div class="em-dato-pago"><div><div class="etiqueta">Cuenta</div><div class="valor">0470820490</div></div><button type="button" class="em-copiar" data-copiar="0470820490">Copiar</button></div>
+            <div class="em-dato-pago"><div><div class="etiqueta">CLABE</div><div class="valor">012180004708204902</div></div><button type="button" class="em-copiar" data-copiar="012180004708204902">Copiar</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="em-cuenta">
+          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/oxxo.png" alt=""><h3>Depósito en OXXO</h3></div>
+          <div class="em-cuenta-cuerpo">
+            <div class="em-dato-pago"><div><div class="etiqueta">Tarjeta BBVA</div><div class="valor">4152 3142 9895 6692</div></div><button type="button" class="em-copiar" data-copiar="4152314298956692">Copiar</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="em-cuenta">
+          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/santanderlogo.png" alt=""><h3>Santander</h3></div>
+          <div class="em-cuenta-cuerpo">
+            <div class="em-dato-pago"><div><div class="etiqueta">Cuenta</div><div class="valor">23-00035585-9</div></div><button type="button" class="em-copiar" data-copiar="23000355859">Copiar</button></div>
+            <div class="em-dato-pago"><div><div class="etiqueta">CLABE</div><div class="valor">014180230003558594</div></div><button type="button" class="em-copiar" data-copiar="014180230003558594">Copiar</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="text-center small text-muted mt-4 mb-0"><i class="bi bi-receipt me-1"></i>Después de pagar, envíanos tu comprobante con los datos de los viajeros.</p>
+  </div>
+</section>
+
+{# ── Tarjeta y PayPal ── #}
+<section class="em-seccion">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="em-tarjeta">
+          <div class="em-ceja">aprovecha</div>
+          <h2 class="h3">Paga a meses con tarjeta</h2>
+          <div class="d-flex flex-wrap gap-2 my-3">
+            <span class="em-chip">3 meses</span><span class="em-chip">6 meses</span><span class="em-chip">9 meses</span><span class="em-chip">12 meses</span>
+          </div>
+          <p class="text-muted small">Aceptamos tarjetas de bancos participantes en Clip y PayPal. *Aplica comisión bancaria según los meses.</p>
+          <div class="d-flex gap-3 align-items-center mb-3">
+            <img src="/img/iconospagos/clip.jpg" alt="Clip" style="height:32px;">
+            <img src="/img/iconospagos/Paypal1.png" alt="PayPal" style="height:32px;">
+          </div>
+          <img src="/img/iconospagos/tarjetas.png" alt="Tarjetas aceptadas" class="img-fluid">
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="em-tarjeta">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <img src="/img/iconospagos/paypal.png" alt="" style="height:36px;">
+            <h2 class="h3 mb-0">Pagos por PayPal</h2>
+          </div>
+          <p class="mb-3"><a href="https://www.paypal.me/enjoyingmx" target="_blank" rel="noopener" class="btn em-btn-primario"><i class="bi bi-paypal me-1"></i>paypal.me/enjoyingmx</a></p>
+          <ol class="text-secondary mb-2">
+            <li>Contáctanos y confirma el monto a pagar (la comisión cambia según los meses).</li>
+            <li>Da clic en el enlace e ingresa la cantidad total.</li>
+            <li>Elige el plan de mensualidades que confirmaste con nosotros.</li>
+            <li>Envíanos la imagen de tu pago junto con los datos de los viajeros: nombre, teléfono y correo.</li>
+          </ol>
+          <p class="text-muted small mb-0">*Aplica comisión.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container">
+    <div class="em-tarjeta text-center" style="background: var(--em-crema); border: 0;">
+      <h2 class="h4">¿Tienes dudas?</h2>
+      <p class="text-muted">Escríbenos y te ayudamos con tu reservación.</p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="https://wa.me/525544652641?text={{ 'Hola, tengo una duda sobre mi reservación'|urlencode }}" class="btn em-btn-whatsapp" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i>WhatsApp</a>
+        <a href="/terminos.html" class="btn em-btn-contorno">Términos y condiciones</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.em-copiar').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      navigator.clipboard.writeText(boton.dataset.copiar).then(function () {
+        const texto = boton.textContent;
+        boton.textContent = '¡Copiado!';
+        setTimeout(function () { boton.textContent = texto; }, 1500);
+      });
+    });
+  });
+</script>
+{% endblock %}

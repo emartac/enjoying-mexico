@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import TemplateView
 from . import views
 
 app_name = 'tours'
@@ -6,6 +7,12 @@ app_name = 'tours'
 urlpatterns = [
     # Índice público (reemplaza al estático)
     path('', views.IndexView.as_view(), name='index'),
+
+    # Páginas informativas: conservan la dirección de las páginas HTML viejas,
+    # que están enlazadas desde los correos, el pase de abordar y redes sociales
+    path('nosotros.html', TemplateView.as_view(template_name='tours/public/nosotros.html'), name='nosotros'),
+    path('reserva.html', TemplateView.as_view(template_name='tours/public/reserva.html'), name='reserva'),
+    path('terminos.html', TemplateView.as_view(template_name='tours/public/terminos.html'), name='terminos'),
 
     # Detalle público de un tour
     path('tour/<slug:slug>/', views.TourDetailView.as_view(), name='detalle'),

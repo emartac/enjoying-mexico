@@ -69,3 +69,22 @@ class SitioPublicoTests(TestCase):
         oculto = Tour.objects.get(titulo='Oculto')
         resp = self.client.get(reverse('tours:detalle', args=[oculto.slug]))
         self.assertEqual(resp.status_code, 404)
+
+
+class PaginasInformativasTests(TestCase):
+    def test_conservan_su_direccion_y_usan_el_diseno_nuevo(self):
+        for url, texto in [('/nosotros.html', 'Somos Enjoying México'),
+                           ('/reserva.html', '012180004708204902'),
+                           ('/terminos.html', 'Durante el viaje')]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, url)
+            self.assertContains(resp, texto)
+            self.assertContains(resp, 'em-whatsapp-flotante')  # plantilla nueva
+
+    def test_terminos_completos(self):
+        resp = self.client.get(reverse('tours:terminos'))
+        # Las 4 secciones con todos sus puntos, copiados de la página anterior
+        html = resp.content.decode()
+        terminos = html[html.index('id="terminos"'):html.index('<footer')]
+        self.assertEqual(terminos.count('<li>'), 56)
+        self.assertContains(resp, 'info@enjoyingmexico.org')
