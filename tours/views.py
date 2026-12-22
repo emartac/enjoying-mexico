@@ -3,7 +3,8 @@ from collections import OrderedDict
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
-from django.db.models import Min
+from django.core.exceptions import ValidationError
+from django.db.models import Max, Min
 from django.forms import inlineformset_factory
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
@@ -116,15 +117,42 @@ class TourPanelListView(LoginRequiredMixin, ListView):
     queryset = Tour.objects.prefetch_related('fechas').order_by('-creado')
 
 
+# ── Carrusel (se edita dentro del formulario del tour) ──────────────────────
+
+def _fotos_nuevas_carrusel(request):
+    """(fotos válidas, errores) de las fotos del carrusel que se están subiendo."""
+    campo = dj_forms.ImageField()
+    validas, errores = [], []
+    for archivo in request.FILES.getlist('carrusel_nuevas'):
+        try:
+            validas.append(campo.clean(archivo))
+        except ValidationError:
+            errores.append(f'"{archivo.name}" no es una imagen válida (usa JPG o PNG).')
+    return validas, errores
+
+
+def _guardar_carrusel(request, tour, nuevas):
+    """Quita las fotos marcadas y agrega las nuevas al final del carrusel."""
+    quitar = [pk for pk in request.POST.getlist('carrusel_quitar') if pk.isdigit()]
+    if quitar:
+        ImagenCarrusel.objects.filter(tour=tour, pk__in=quitar).delete()
+    orden = (tour.carrusel.aggregate(m=Max('orden'))['m'] or 0) + 1
+    for n, foto in enumerate(nuevas):
+        ImagenCarrusel.objects.create(tour=tour, imagen=foto, orden=orden + n)
+
+
 @login_required
 def tour_crear(request):
+    errores_carrusel = []
     if request.method == 'POST':
         form = TourForm(request.POST, request.FILES)
         formset = FechaSalidaFormSet(request.POST, prefix='fechas')
-        if form.is_valid() and formset.is_valid():
+        nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
+        if form.is_valid() and formset.is_valid() and not errores_carrusel:
             tour = form.save()
             formset.instance = tour
             formset.save()
+            _guardar_carrusel(request, tour, nuevas)
             messages.success(request, f'Tour "{tour.titulo}" creado.')
             return redirect('tours:panel_lista')
     else:
@@ -134,18 +162,22 @@ def tour_crear(request):
         'titulo': 'Nuevo tour',
         'form': form,
         'formset': formset,
+        'errores_carrusel': errores_carrusel,
     })
 
 
 @login_required
 def tour_editar(request, slug):
     tour = get_object_or_404(Tour, slug=slug)
+    errores_carrusel = []
     if request.method == 'POST':
         form = TourForm(request.POST, request.FILES, instance=tour)
         formset = FechaSalidaFormSet(request.POST, instance=tour, prefix='fechas')
-        if form.is_valid() and formset.is_valid():
+        nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
+        if form.is_valid() and formset.is_valid() and not errores_carrusel:
             form.save()
             formset.save()
+            _guardar_carrusel(request, tour, nuevas)
             messages.success(request, 'Tour actualizado.')
             return redirect('tours:panel_lista')
     else:
@@ -156,6 +188,7 @@ def tour_editar(request, slug):
         'form': form,
         'formset': formset,
         'tour': tour,
+        'errores_carrusel': errores_carrusel,
     })
 
 
@@ -170,25 +203,10 @@ def tour_eliminar(request, slug):
     return render(request, 'tours/panel/confirmar_eliminar.html', {'tour': tour})
 
 
-# ── Carrusel ─────────────────────────────────────────────────────────────────
-
 @login_required
 def carrusel_manage(request, slug):
-    tour = get_object_or_404(Tour, slug=slug)
-    if request.method == 'POST':
-        if 'agregar' in request.POST:
-            imagenes = request.FILES.getlist('imagenes')
-            orden = tour.carrusel.count()
-            for img in imagenes:
-                ImagenCarrusel.objects.create(tour=tour, imagen=img, orden=orden)
-                orden += 1
-            messages.success(request, f'{len(imagenes)} imagen(es) agregada(s).')
-        elif 'eliminar' in request.POST:
-            pk = request.POST.get('pk')
-            ImagenCarrusel.objects.filter(pk=pk, tour=tour).delete()
-            messages.success(request, 'Imagen eliminada.')
-        return redirect('tours:carrusel', slug=slug)
-    return render(request, 'tours/panel/carrusel.html', {'tour': tour})
+    """Dirección anterior: el carrusel ahora se edita en el formulario del tour."""
+    return redirect(reverse('tours:editar', args=[slug]) + '#carrusel')
 
 
 # ── Itinerario ───────────────────────────────────────────────────────────────

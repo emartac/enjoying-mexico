@@ -15,6 +15,33 @@
           {% crispy form %}
         </div>
       </div>
+
+      <div class="card shadow-sm mb-3" id="carrusel">
+        <div class="card-header fw-semibold"><i class="bi bi-images me-1"></i>Fotos del carrusel</div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">Aparecen en la parte de arriba de la página del tour, después de la imagen principal, y en el itinerario del PDF.</p>
+          {% for error in errores_carrusel %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endfor %}
+          {% if tour and tour.carrusel.all %}
+          <div class="row g-2 mb-3">
+            {% for img in tour.carrusel.all %}
+            <div class="col-6 col-md-3">
+              <label class="foto-carrusel d-block position-relative">
+                <img src="{{ img.imagen.url }}" alt="" class="rounded w-100" style="aspect-ratio:4/3;object-fit:cover;">
+                <span class="badge bg-dark position-absolute top-0 start-0 m-1">{{ forloop.counter }}</span>
+                <span class="d-flex align-items-center gap-1 small mt-1">
+                  <input type="checkbox" name="carrusel_quitar" value="{{ img.pk }}" class="form-check-input mt-0"> Quitar
+                </span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <label class="form-label small" for="carrusel-nuevas">Agregar fotos (puedes elegir varias a la vez)</label>
+          <input type="file" name="carrusel_nuevas" id="carrusel-nuevas" class="form-control" accept="image/*" multiple>
+          <div class="row g-2 mt-1" id="carrusel-vista-previa"></div>
+          <div class="small text-muted mt-2">Las fotos nuevas se agregan al final. Se guardan al presionar "Guardar tour".</div>
+        </div>
+      </div>
     </div>
 
     <div class="col-lg-4">
@@ -69,9 +96,6 @@
       <div class="card shadow-sm mb-3">
         <div class="card-header fw-semibold"><i class="bi bi-images me-1"></i>Secciones adicionales</div>
         <div class="card-body d-grid gap-2">
-          <a href="{% url 'tours:carrusel' tour.slug %}" class="btn btn-outline-info btn-sm">
-            <i class="bi bi-images me-1"></i>Carrusel de fotos
-          </a>
           <a href="{% url 'tours:itinerario' tour.slug %}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-list-ol me-1"></i>Itinerario por días
           </a>
@@ -107,6 +131,30 @@
     });
     last.parentNode.insertBefore(nuevo, document.getElementById('btn-add-fecha'));
     totalForms.value = n + 1;
+  });
+})();
+
+// Carrusel: miniaturas de las fotos elegidas y fotos marcadas para quitar
+(function () {
+  var inp = document.getElementById('carrusel-nuevas');
+  var vista = document.getElementById('carrusel-vista-previa');
+  inp.addEventListener('change', function () {
+    vista.innerHTML = '';
+    Array.prototype.forEach.call(inp.files, function (f) {
+      var col = document.createElement('div');
+      col.className = 'col-6 col-md-3';
+      var img = document.createElement('img');
+      img.className = 'rounded w-100';
+      img.style.cssText = 'aspect-ratio:4/3;object-fit:cover;outline:2px dashed #0d6efd;';
+      img.src = URL.createObjectURL(f);
+      col.appendChild(img);
+      vista.appendChild(col);
+    });
+  });
+  document.querySelectorAll('input[name="carrusel_quitar"]').forEach(function (chk) {
+    chk.addEventListener('change', function () {
+      chk.closest('.foto-carrusel').querySelector('img').style.opacity = chk.checked ? '.35' : '';
+    });
   });
 })();
 

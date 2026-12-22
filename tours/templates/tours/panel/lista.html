@@ -34,7 +34,7 @@
           <td>${{ tour.costo }}</td>
           <td>{% if tour.activo %}<span class="badge bg-success">Publicado</span>{% else %}<span class="badge bg-secondary">Oculto</span>{% endif %}</td>
           <td class="text-end text-nowrap">
-            <a href="{% url 'tours:carrusel' tour.slug %}" class="btn btn-sm btn-outline-info" title="Carrusel"><i class="bi bi-images"></i></a>
+            <a href="{% url 'tours:editar' tour.slug %}#carrusel" class="btn btn-sm btn-outline-info" title="Fotos del carrusel"><i class="bi bi-images"></i></a>
             <a href="{% url 'tours:itinerario' tour.slug %}" class="btn btn-sm btn-outline-secondary" title="Itinerario"><i class="bi bi-list-ol"></i></a>
             <a href="{% url 'tours:editar' tour.slug %}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
             <a href="{% url 'tours:eliminar' tour.slug %}" class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></a>

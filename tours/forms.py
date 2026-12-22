@@ -17,7 +17,6 @@ class TourForm(forms.ModelForm):
             'imagen_principal', 'imagen_index',
             'texto_automatico', 'titulo_tarjeta', 'subtitulo_tarjeta', 'color_fecha', 'sombreado',
             'imagen_incluye', 'imagen_itinerario',
-            'pdf_info',
             'activo',
         ]
         widgets = {
@@ -41,9 +40,6 @@ class TourForm(forms.ModelForm):
         self.fields['lugar_salida'].help_text = (
             'Un punto por línea con su hora de salida, ej.: Estadio Azteca - 07:00 AM. '
             'La hora se muestra junto a cada punto en el sitio y en el PDF.')
-        self.fields['pdf_info'].help_text = (
-            'Opcional. El sitio ya genera un PDF con la información del tour; '
-            'sube uno aquí solo si quieres ofrecer también tu propio diseño.')
         self.fields['imagen_incluye'].required = False
         self.fields['imagen_itinerario'].required = False
         self.helper = FormHelper()
@@ -70,7 +66,7 @@ class TourForm(forms.ModelForm):
                 Row(Column('incluye', css_class='col-md-6'),
                     Column('no_incluye', css_class='col-md-6')),
             ),
-            Fieldset('Imágenes y archivos',
+            Fieldset('Imágenes',
                 Row(Column('imagen_principal', css_class='col-md-6'),
                     Column('imagen_index', css_class='col-md-6')),
                 'texto_automatico',
@@ -80,7 +76,6 @@ class TourForm(forms.ModelForm):
                     Column('sombreado', css_class='col-md-6')),
                 Row(Column('imagen_incluye', css_class='col-md-6'),
                     Column('imagen_itinerario', css_class='col-md-6')),
-                'pdf_info',
             ),
             'activo',
         )

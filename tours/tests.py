@@ -1,8 +1,13 @@
 import datetime
+import tempfile
 from decimal import Decimal
+from io import BytesIO
 
-from django.test import TestCase
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
 from . import empresa
 from .models import DiaItinerario, FechaSalida, ImagenCarrusel, Tour, separar_punto_salida
@@ -178,6 +183,66 @@ class PDFYCarruselTests(TestCase):
         resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b'%PDF'))
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class CarruselEnElEditorTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        self.tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)])
+        self.vieja = ImagenCarrusel.objects.create(tour=self.tour, imagen='tours/carrusel/vieja.jpg', orden=1)
+
+    def _foto(self, nombre):
+        datos = BytesIO()
+        Image.new('RGB', (8, 6), 'red').save(datos, 'PNG')
+        return SimpleUploadedFile(nombre, datos.getvalue(), content_type='image/png')
+
+    def _datos(self, **extra):
+        t = self.tour
+        fecha = t.fechas.first()
+        datos = {
+            'titulo': t.titulo, 'duracion': t.duracion, 'inicio_registro': t.inicio_registro,
+            'hora_salida': t.hora_salida, 'hora_regreso': t.hora_regreso, 'lugar_salida': t.lugar_salida,
+            'titulo_descripcion': t.titulo_descripcion, 'descripcion': t.descripcion, 'costo': '1299',
+            'incluye': t.incluye, 'no_incluye': t.no_incluye, 'texto_automatico': 'on',
+            'color_fecha': '#c94488', 'sombreado': 'normal', 'activo': 'on',
+            'fechas-TOTAL_FORMS': '1', 'fechas-INITIAL_FORMS': '1',
+            'fechas-MIN_NUM_FORMS': '0', 'fechas-MAX_NUM_FORMS': '1000',
+            'fechas-0-id': fecha.pk, 'fechas-0-tour': t.pk, 'fechas-0-fecha': fecha.fecha.isoformat(),
+        }
+        datos.update(extra)
+        return datos
+
+    def test_el_editor_muestra_el_carrusel_y_ya_no_pide_pdf(self):
+        resp = self.client.get(reverse('tours:editar', args=[self.tour.slug]))
+        self.assertContains(resp, 'Fotos del carrusel')
+        self.assertContains(resp, 'name="carrusel_nuevas"')
+        self.assertContains(resp, f'value="{self.vieja.pk}"')
+        self.assertNotContains(resp, 'pdf_info')
+
+    def test_agrega_y_quita_fotos_al_guardar(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]), self._datos(
+            carrusel_quitar=[str(self.vieja.pk)], carrusel_nuevas=[self._foto('a.png'), self._foto('b.png')]))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        fotos = list(self.tour.carrusel.all())
+        self.assertEqual(len(fotos), 2)
+        self.assertNotIn(self.vieja, fotos)
+        self.assertLess(fotos[0].orden, fotos[1].orden)
+
+    def test_archivo_que_no_es_imagen_no_guarda_nada(self):
+        falso = SimpleUploadedFile('nota.png', b'no soy una imagen', content_type='image/png')
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(titulo='Otro', carrusel_nuevas=[falso]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'no es una imagen')
+        self.tour.refresh_from_db()
+        self.assertEqual(self.tour.titulo, 'Bernal')
+        self.assertEqual(self.tour.carrusel.count(), 1)
+
+    def test_la_direccion_anterior_lleva_al_editor(self):
+        resp = self.client.get(reverse('tours:carrusel', args=[self.tour.slug]))
+        self.assertRedirects(resp, reverse('tours:editar', args=[self.tour.slug]) + '#carrusel',
+                             fetch_redirect_response=False)
 
 
 class PagoAMesesTests(TestCase):
