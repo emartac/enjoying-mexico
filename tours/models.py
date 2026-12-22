@@ -77,6 +77,16 @@ class Tour(models.Model):
         help_text='Usa "Fuerte" si la foto es muy clara y el texto no se lee bien.')
     imagen_incluye = models.ImageField('Imagen sección incluye', upload_to='tours/incluye/', blank=True)
     imagen_itinerario = models.ImageField('Imagen itinerario', upload_to='tours/itinerario/', blank=True)
+    # Datos que encabezan el itinerario desplegable de la página del tour
+    tipo_transporte = models.CharField(
+        'Tipo de transporte', max_length=150, blank=True,
+        help_text='Ej.: Autobús de turismo de 40 pasajeros o camioneta de 20.')
+    hotel = models.CharField('Hotel', max_length=150, blank=True, help_text='Vacío si es viaje de un día.')
+    hotel_url = models.URLField('Página del hotel', blank=True,
+                                help_text='Opcional. El nombre del hotel se vuelve un enlace a esta página.')
+    tiempo_traslado = models.CharField(
+        'Tiempo de traslado', max_length=150, blank=True,
+        help_text='Ej.: 3 horas desde la CDMX con una escala.')
     activo = models.BooleanField('Publicado', default=True)
     creado = models.DateTimeField(auto_now_add=True)
 

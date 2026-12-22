@@ -186,7 +186,8 @@ class PDFYCarruselTests(TestCase):
 
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
-class CarruselEnElEditorTests(TestCase):
+class EditorDeTourBase(TestCase):
+    """Usuario del panel, un tour y los datos que manda el formulario de edición."""
     def setUp(self):
         self.client.force_login(User.objects.create_user('admin', password='x'))
         self.tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)])
@@ -209,10 +210,14 @@ class CarruselEnElEditorTests(TestCase):
             'fechas-TOTAL_FORMS': '1', 'fechas-INITIAL_FORMS': '1',
             'fechas-MIN_NUM_FORMS': '0', 'fechas-MAX_NUM_FORMS': '1000',
             'fechas-0-id': fecha.pk, 'fechas-0-tour': t.pk, 'fechas-0-fecha': fecha.fecha.isoformat(),
+            'dias-TOTAL_FORMS': '0', 'dias-INITIAL_FORMS': '0',
+            'dias-MIN_NUM_FORMS': '0', 'dias-MAX_NUM_FORMS': '1000',
         }
         datos.update(extra)
         return datos
 
+
+class CarruselEnElEditorTests(EditorDeTourBase):
     def test_el_editor_muestra_el_carrusel_y_ya_no_pide_pdf(self):
         resp = self.client.get(reverse('tours:editar', args=[self.tour.slug]))
         self.assertContains(resp, 'Fotos del carrusel')
@@ -242,6 +247,60 @@ class CarruselEnElEditorTests(TestCase):
     def test_la_direccion_anterior_lleva_al_editor(self):
         resp = self.client.get(reverse('tours:carrusel', args=[self.tour.slug]))
         self.assertRedirects(resp, reverse('tours:editar', args=[self.tour.slug]) + '#carrusel',
+                             fetch_redirect_response=False)
+
+
+class ItinerarioDesplegableTests(EditorDeTourBase):
+
+    def test_el_editor_guarda_datos_y_dias(self):
+        dia = DiaItinerario.objects.create(tour=self.tour, dia=1, titulo='Salida', actividades='Salida de la CDMX')
+        datos = self._datos(
+            tipo_transporte='Camioneta de 20 pasajeros', hotel='Misión San Manuel',
+            hotel_url='https://ejemplo.com/hotel', tiempo_traslado='7 horas desde la CDMX',
+            **{'dias-TOTAL_FORMS': '2', 'dias-INITIAL_FORMS': '1',
+               'dias-0-id': dia.pk, 'dias-0-tour': self.tour.pk, 'dias-0-dia': '1',
+               'dias-0-titulo': 'Salida', 'dias-0-actividades': 'Salida de la CDMX - Angahuan',
+               'dias-1-dia': '2', 'dias-1-titulo': '', 'dias-1-actividades': 'Pátzcuaro\nJanitzio'})
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]), datos)
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.tour.refresh_from_db()
+        self.assertEqual(self.tour.hotel, 'Misión San Manuel')
+        self.assertEqual([(d.dia, d.actividades) for d in self.tour.itinerario.all()],
+                         [(1, 'Salida de la CDMX - Angahuan'), (2, 'Pátzcuaro\nJanitzio')])
+
+    def test_el_editor_borra_un_dia(self):
+        dia = DiaItinerario.objects.create(tour=self.tour, dia=1, actividades='Algo')
+        datos = self._datos(**{'dias-TOTAL_FORMS': '1', 'dias-INITIAL_FORMS': '1',
+                               'dias-0-id': dia.pk, 'dias-0-tour': self.tour.pk, 'dias-0-dia': '1',
+                               'dias-0-actividades': 'Algo', 'dias-0-DELETE': 'on'})
+        self.client.post(reverse('tours:editar', args=[self.tour.slug]), datos)
+        self.assertFalse(self.tour.itinerario.exists())
+
+    def test_la_pagina_muestra_el_desplegable_con_dia_de_la_semana(self):
+        viernes = HOY + datetime.timedelta(days=(4 - HOY.weekday()) % 7 or 7)
+        self.tour.fechas.all().delete()
+        FechaSalida.objects.create(tour=self.tour, fecha=viernes)
+        Tour.objects.filter(pk=self.tour.pk).update(hotel='Misión San Manuel', hotel_url='https://ejemplo.com/hotel',
+                                                    tipo_transporte='Camioneta de 20 pasajeros')
+        DiaItinerario.objects.create(tour=self.tour, dia=1, actividades='salida de la CDMX')
+        DiaItinerario.objects.create(tour=self.tour, dia=2, actividades='Pátzcuaro')
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertContains(resp, 'id="itinerario-detalle"')
+        self.assertContains(resp, 'Camioneta de 20 pasajeros')
+        self.assertContains(resp, 'href="https://ejemplo.com/hotel"')
+        self.assertContains(resp, '(Viernes)')
+        self.assertContains(resp, '(Sábado)')
+        self.assertContains(resp, 'Salida de la CDMX')
+
+    def test_sin_dia_de_la_semana_si_las_salidas_caen_en_dias_distintos(self):
+        FechaSalida.objects.create(tour=self.tour, fecha=HOY + datetime.timedelta(days=6))
+        DiaItinerario.objects.create(tour=self.tour, dia=1, actividades='Algo')
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertEqual(resp.context['dias_itinerario'][0]['semana'], '')
+
+    def test_las_direcciones_anteriores_del_itinerario_llevan_al_editor(self):
+        resp = self.client.get(reverse('tours:itinerario', args=[self.tour.slug]))
+        self.assertRedirects(resp, reverse('tours:editar', args=[self.tour.slug]) + '#itinerario',
                              fetch_redirect_response=False)
 
 

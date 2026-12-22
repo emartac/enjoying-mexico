@@ -2,7 +2,7 @@ import re
 from django import forms
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Row, Column, Fieldset, Submit, ButtonHolder, HTML
-from .models import Tour, DiaItinerario
+from .models import Tour
 
 
 class TourForm(forms.ModelForm):
@@ -14,6 +14,7 @@ class TourForm(forms.ModelForm):
             'titulo_descripcion', 'descripcion',
             'costo', 'costo_frecuente', 'anticipo',
             'incluye', 'no_incluye',
+            'tipo_transporte', 'hotel', 'hotel_url', 'tiempo_traslado',
             'imagen_principal', 'imagen_index',
             'texto_automatico', 'titulo_tarjeta', 'subtitulo_tarjeta', 'color_fecha', 'sombreado',
             'imagen_incluye', 'imagen_itinerario',
@@ -66,6 +67,14 @@ class TourForm(forms.ModelForm):
                 Row(Column('incluye', css_class='col-md-6'),
                     Column('no_incluye', css_class='col-md-6')),
             ),
+            Fieldset('Datos del itinerario',
+                HTML('<p class="small text-muted">Aparecen al abrir el itinerario en la página del tour, antes de los días. '
+                     'Los días se capturan abajo, en "Itinerario por días".</p>'),
+                Row(Column('tipo_transporte', css_class='col-md-6'),
+                    Column('tiempo_traslado', css_class='col-md-6')),
+                Row(Column('hotel', css_class='col-md-6'),
+                    Column('hotel_url', css_class='col-md-6')),
+            ),
             Fieldset('Imágenes',
                 Row(Column('imagen_principal', css_class='col-md-6'),
                     Column('imagen_index', css_class='col-md-6')),
@@ -80,16 +89,3 @@ class TourForm(forms.ModelForm):
             'activo',
         )
 
-
-class DiaItinerarioForm(forms.ModelForm):
-    class Meta:
-        model = DiaItinerario
-        fields = ['dia', 'titulo', 'actividades']
-        widgets = {
-            'actividades': forms.Textarea(attrs={'rows': 6}),
-        }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.form_tag = False

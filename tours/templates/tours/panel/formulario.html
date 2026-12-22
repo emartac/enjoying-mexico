@@ -42,6 +42,47 @@
           <div class="small text-muted mt-2">Las fotos nuevas se agregan al final. Se guardan al presionar "Guardar tour".</div>
         </div>
       </div>
+
+      <div class="card shadow-sm mb-3" id="itinerario">
+        <div class="card-header fw-semibold"><i class="bi bi-list-ol me-1"></i>Itinerario por días</div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">En la página del tour se muestran dentro del itinerario desplegable, junto con el día de la semana. También salen en el PDF.</p>
+          {{ dias.management_form }}
+          {% if dias.non_form_errors %}<div class="alert alert-danger py-2 small">{{ dias.non_form_errors|join:" " }}</div>{% endif %}
+          <div id="lista-dias">
+            {% for f in dias %}
+            <div class="dia-fila border rounded p-2 mb-2">
+              {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+              <div class="d-flex gap-2 align-items-center mb-2">
+                <span class="small fw-semibold">Día</span>
+                <div style="width: 5rem;">{{ f.dia }}</div>
+                <div class="flex-grow-1">{{ f.titulo }}</div>
+                {% if f.instance.pk %}
+                <label class="small text-muted text-nowrap" title="Eliminar este día">{{ f.DELETE }} <i class="bi bi-trash"></i></label>
+                {% endif %}
+              </div>
+              {{ f.actividades }}
+              {% if f.errors %}<div class="text-danger small mt-1">{% for field, errs in f.errors.items %}{{ errs|join:" " }} {% endfor %}</div>{% endif %}
+            </div>
+            {% empty %}
+            <p class="small text-muted" id="sin-dias">Aún no hay días en el itinerario.</p>
+            {% endfor %}
+          </div>
+          <template id="plantilla-dia">
+            <div class="dia-fila border rounded p-2 mb-2">
+              {% for hidden in dias.empty_form.hidden_fields %}{{ hidden }}{% endfor %}
+              <div class="d-flex gap-2 align-items-center mb-2">
+                <span class="small fw-semibold">Día</span>
+                <div style="width: 5rem;">{{ dias.empty_form.dia }}</div>
+                <div class="flex-grow-1">{{ dias.empty_form.titulo }}</div>
+                <button type="button" class="btn btn-sm btn-link text-danger p-0 quitar-dia" title="Quitar"><i class="bi bi-x-lg"></i></button>
+              </div>
+              {{ dias.empty_form.actividades }}
+            </div>
+          </template>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-dia"><i class="bi bi-plus-lg me-1"></i>Agregar día</button>
+        </div>
+      </div>
     </div>
 
     <div class="col-lg-4">
@@ -96,9 +137,6 @@
       <div class="card shadow-sm mb-3">
         <div class="card-header fw-semibold"><i class="bi bi-images me-1"></i>Secciones adicionales</div>
         <div class="card-body d-grid gap-2">
-          <a href="{% url 'tours:itinerario' tour.slug %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-list-ol me-1"></i>Itinerario por días
-          </a>
           <a href="{% url 'tours:detalle' tour.slug %}" target="_blank" class="btn btn-outline-success btn-sm">
             <i class="bi bi-eye me-1"></i>Ver en sitio público
           </a>
@@ -131,6 +169,34 @@
     });
     last.parentNode.insertBefore(nuevo, document.getElementById('btn-add-fecha'));
     totalForms.value = n + 1;
+  });
+})();
+
+// Itinerario: agregar días (numerados después del último)
+(function () {
+  var total = document.querySelector('[name="dias-TOTAL_FORMS"]');
+  var lista = document.getElementById('lista-dias');
+  var plantilla = document.getElementById('plantilla-dia').innerHTML;
+  document.getElementById('btn-add-dia').addEventListener('click', function () {
+    var n = parseInt(total.value, 10);
+    var ultimo = 0;
+    lista.querySelectorAll('input[name$="-dia"]').forEach(function (inp) {
+      ultimo = Math.max(ultimo, parseInt(inp.value, 10) || 0);
+    });
+    var caja = document.createElement('div');
+    caja.innerHTML = plantilla.replace(/__prefix__/g, n);
+    var fila = caja.firstElementChild;
+    fila.querySelector('input[name$="-dia"]').value = ultimo + 1;
+    fila.querySelector('.quitar-dia').addEventListener('click', function () {
+      // Una fila nueva vacía no se guarda: basta con dejarla sin actividades
+      fila.querySelectorAll('input:not([type=hidden]), textarea').forEach(function (el) { el.value = ''; });
+      fila.style.display = 'none';
+    });
+    var aviso = document.getElementById('sin-dias');
+    if (aviso) aviso.remove();
+    lista.appendChild(fila);
+    total.value = n + 1;
+    fila.querySelector('textarea').focus();
   });
 })();
 

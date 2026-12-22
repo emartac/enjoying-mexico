@@ -9,10 +9,11 @@ from django.forms import inlineformset_factory
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy, reverse
+from django.utils.text import capfirst
 
 from . import empresa
 from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, renglones
-from .forms import TourForm, DiaItinerarioForm
+from .forms import TourForm
 
 
 # ── Formsets ────────────────────────────────────────────────────────────────
@@ -23,6 +24,19 @@ FechaSalidaFormSet = inlineformset_factory(
     fields=['fecha'],
     widgets={'fecha': dj_forms.DateInput(attrs={'type': 'date', 'class': 'form-control form-control-sm'}, format='%Y-%m-%d')},
     extra=1, can_delete=True,
+)
+
+DiaItinerarioFormSet = inlineformset_factory(
+    Tour, DiaItinerario,
+    fields=['dia', 'titulo', 'actividades'],
+    widgets={
+        'dia': dj_forms.NumberInput(attrs={'class': 'form-control form-control-sm', 'min': 1}),
+        'titulo': dj_forms.TextInput(attrs={'class': 'form-control form-control-sm',
+                                           'placeholder': 'Opcional, ej.: Pátzcuaro y Janitzio'}),
+        'actividades': dj_forms.Textarea(attrs={'class': 'form-control form-control-sm', 'rows': 4,
+                                               'placeholder': 'Una actividad por renglón'}),
+    },
+    extra=0, can_delete=True,
 )
 
 
@@ -73,6 +87,24 @@ class IndexView(ListView):
         return ctx
 
 
+DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+
+
+def dias_del_itinerario(tour, proximas):
+    """[{'dia', 'semana', 'titulo', 'actividades'}] para el itinerario de la página.
+
+    El día de la semana sale de las próximas salidas (o de todas, si ya pasaron) y solo
+    se pone si todas caen en el mismo día: si una sale viernes y otra sábado, no se sabe."""
+    fechas = proximas or [f.fecha for f in tour.fechas.all()]
+    inicio = {f.weekday() for f in fechas}
+    inicio = inicio.pop() if len(inicio) == 1 else None
+    return [{
+        'dia': d.dia,
+        'semana': DIAS_SEMANA[(inicio + d.dia - 1) % 7] if inicio is not None else '',
+        'titulo': capfirst(d.titulo),
+        'actividades': renglones(d.actividades),
+    } for d in tour.itinerario.all()]
+
 class TourDetailView(DetailView):
     model = Tour
     template_name = 'tours/public/detalle.html'
@@ -94,6 +126,7 @@ class TourDetailView(DetailView):
         hoy = datetime.date.today()
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         ctx['meses'] = empresa.pagos_a_meses(tour.costo)  # ya con comisión bancaria
+        ctx['dias_itinerario'] = dias_del_itinerario(tour, ctx['proximas'])
         return ctx
 
 
@@ -147,21 +180,26 @@ def tour_crear(request):
     if request.method == 'POST':
         form = TourForm(request.POST, request.FILES)
         formset = FechaSalidaFormSet(request.POST, prefix='fechas')
+        dias = DiaItinerarioFormSet(request.POST, prefix='dias')
         nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
-        if form.is_valid() and formset.is_valid() and not errores_carrusel:
+        if form.is_valid() and formset.is_valid() and dias.is_valid() and not errores_carrusel:
             tour = form.save()
             formset.instance = tour
             formset.save()
+            dias.instance = tour
+            dias.save()
             _guardar_carrusel(request, tour, nuevas)
             messages.success(request, f'Tour "{tour.titulo}" creado.')
             return redirect('tours:panel_lista')
     else:
         form = TourForm()
         formset = FechaSalidaFormSet(prefix='fechas')
+        dias = DiaItinerarioFormSet(prefix='dias')
     return render(request, 'tours/panel/formulario.html', {
         'titulo': 'Nuevo tour',
         'form': form,
         'formset': formset,
+        'dias': dias,
         'errores_carrusel': errores_carrusel,
     })
 
@@ -173,20 +211,24 @@ def tour_editar(request, slug):
     if request.method == 'POST':
         form = TourForm(request.POST, request.FILES, instance=tour)
         formset = FechaSalidaFormSet(request.POST, instance=tour, prefix='fechas')
+        dias = DiaItinerarioFormSet(request.POST, instance=tour, prefix='dias')
         nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
-        if form.is_valid() and formset.is_valid() and not errores_carrusel:
+        if form.is_valid() and formset.is_valid() and dias.is_valid() and not errores_carrusel:
             form.save()
             formset.save()
+            dias.save()
             _guardar_carrusel(request, tour, nuevas)
             messages.success(request, 'Tour actualizado.')
             return redirect('tours:panel_lista')
     else:
         form = TourForm(instance=tour)
         formset = FechaSalidaFormSet(instance=tour, prefix='fechas')
+        dias = DiaItinerarioFormSet(instance=tour, prefix='dias')
     return render(request, 'tours/panel/formulario.html', {
         'titulo': f'Editar — {tour.titulo}',
         'form': form,
         'formset': formset,
+        'dias': dias,
         'tour': tour,
         'errores_carrusel': errores_carrusel,
     })
@@ -213,57 +255,5 @@ def carrusel_manage(request, slug):
 
 @login_required
 def itinerario_manage(request, slug):
-    tour = get_object_or_404(Tour, slug=slug)
-    return render(request, 'tours/panel/itinerario.html', {'tour': tour})
-
-
-@login_required
-def dia_crear(request, slug):
-    tour = get_object_or_404(Tour, slug=slug)
-    siguiente_dia = (tour.itinerario.order_by('dia').last().dia + 1) if tour.itinerario.exists() else 1
-    if request.method == 'POST':
-        form = DiaItinerarioForm(request.POST)
-        if form.is_valid():
-            dia = form.save(commit=False)
-            dia.tour = tour
-            dia.save()
-            messages.success(request, f'Día {dia.dia} agregado.')
-            return redirect('tours:itinerario', slug=slug)
-    else:
-        form = DiaItinerarioForm(initial={'dia': siguiente_dia})
-    return render(request, 'tours/panel/dia_formulario.html', {
-        'titulo': 'Agregar día',
-        'form': form, 'tour': tour,
-    })
-
-
-@login_required
-def dia_editar(request, slug, dia_pk):
-    tour = get_object_or_404(Tour, slug=slug)
-    dia = get_object_or_404(DiaItinerario, pk=dia_pk, tour=tour)
-    if request.method == 'POST':
-        form = DiaItinerarioForm(request.POST, instance=dia)
-        if form.is_valid():
-            form.save()
-            messages.success(request, f'Día {dia.dia} actualizado.')
-            return redirect('tours:itinerario', slug=slug)
-    else:
-        form = DiaItinerarioForm(instance=dia)
-    return render(request, 'tours/panel/dia_formulario.html', {
-        'titulo': f'Editar día {dia.dia}',
-        'form': form, 'tour': tour,
-    })
-
-
-@login_required
-def dia_eliminar(request, slug, dia_pk):
-    tour = get_object_or_404(Tour, slug=slug)
-    dia = get_object_or_404(DiaItinerario, pk=dia_pk, tour=tour)
-    if request.method == 'POST':
-        dia.delete()
-        messages.success(request, 'Día eliminado.')
-        return redirect('tours:itinerario', slug=slug)
-    return render(request, 'tours/panel/dia_formulario.html', {
-        'titulo': f'Eliminar día {dia.dia}',
-        'confirmar_eliminar': True, 'form': None, 'tour': tour, 'dia': dia,
-    })
+    """Dirección anterior: el itinerario ahora se edita en el formulario del tour."""
+    return redirect(reverse('tours:editar', args=[slug]) + '#itinerario')

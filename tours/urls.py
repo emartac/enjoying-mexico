@@ -29,7 +29,4 @@ urlpatterns = [
     path('tours/panel/<slug:slug>/eliminar/', views.tour_eliminar, name='eliminar'),
     path('tours/panel/<slug:slug>/carrusel/', views.carrusel_manage, name='carrusel'),
     path('tours/panel/<slug:slug>/itinerario/', views.itinerario_manage, name='itinerario'),
-    path('tours/panel/<slug:slug>/itinerario/nuevo/', views.dia_crear, name='dia_crear'),
-    path('tours/panel/<slug:slug>/itinerario/<int:dia_pk>/editar/', views.dia_editar, name='dia_editar'),
-    path('tours/panel/<slug:slug>/itinerario/<int:dia_pk>/eliminar/', views.dia_eliminar, name='dia_eliminar'),
 ]
