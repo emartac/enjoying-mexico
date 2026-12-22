@@ -157,7 +157,7 @@
         </div>
         {% endif %}
         {% if filtro_duraciones %}
-        <div class="{% if filtro_meses|length > 1 %}col-lg-6{% else %}col-12{% endif %}">
+        <div class="{% if filtro_meses|length > 1 %}col-lg-6 d-none{% else %}col-12{% endif %}">
           <div class="em-filtro-etiqueta mb-2"><i class="bi bi-hourglass-split me-1"></i>Duración</div>
           <div class="em-filtro-chips" data-filtro="duracion" role="group" aria-label="Filtrar por duración">
             <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todas</button>
@@ -379,21 +379,24 @@
            (!f.duracion || col.dataset.duracion === f.duracion);
   }
 
-  // Cada filtro muestra solo las opciones que tienen tours con lo elegido en el otro
-  function actualizarOpciones() {
-    document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
-      const nombre = grupo.dataset.filtro;
-      let disponibles = 0;
-      grupo.querySelectorAll('.em-chip[data-valor]:not([data-valor=""])').forEach(function (boton) {
-        const prueba = Object.assign({}, filtros);
-        prueba[nombre] = boton.dataset.valor;
-        const hay = Array.prototype.some.call(columnas, function (col) { return cumple(col, prueba); });
-        boton.classList.toggle('d-none', !hay);
-        if (hay) disponibles++;
+  // La duración depende del mes: aparece al elegir un mes, solo con las duraciones de ese mes,
+  // y solo si hay más de una para escoger. Sin filtro de mes en la página, se muestra siempre.
+  const grupoMes = document.querySelector('[data-filtro="mes"]');
+  const grupoDuracion = document.querySelector('[data-filtro="duracion"]');
+
+  function actualizarDuracion() {
+    if (!grupoDuracion) return;
+    let opciones = 0;
+    grupoDuracion.querySelectorAll('.em-chip:not([data-valor=""])').forEach(function (boton) {
+      const hay = Array.prototype.some.call(columnas, function (col) {
+        return cumple(col, { mes: filtros.mes, duracion: boton.dataset.valor });
       });
-      // Sin opciones que elegir, el filtro completo se oculta
-      grupo.closest('[class*="col-"]').classList.toggle('d-none', disponibles === 0);
+      boton.classList.toggle('d-none', !hay);
+      if (hay) opciones++;
     });
+    const mostrar = (!grupoMes || filtros.mes !== '') && opciones > 1;
+    grupoDuracion.closest('[class*="col-"]').classList.toggle('d-none', !mostrar);
+    return mostrar;
   }
 
   function aplicar() {
@@ -406,7 +409,7 @@
     num.textContent = visibles;
     numTexto.textContent = visibles === 1 ? 'tour disponible' : 'tours disponibles';
     vacio.classList.toggle('d-none', visibles > 0);
-    actualizarOpciones();
+    actualizarDuracion();
   }
 
   function elegir(grupo, boton) {
@@ -416,6 +419,15 @@
       b.setAttribute('aria-pressed', activo);
     });
     filtros[grupo.dataset.filtro] = boton.dataset.valor;
+    // Al cambiar de mes, la duración vuelve a "Todas"
+    if (grupo === grupoMes && grupoDuracion) {
+      grupoDuracion.querySelectorAll('.em-chip').forEach(function (b) {
+        const activo = b.dataset.valor === '';
+        b.classList.toggle('activo', activo);
+        b.setAttribute('aria-pressed', activo);
+      });
+      filtros.duracion = '';
+    }
     aplicar();
   }
 
@@ -425,6 +437,8 @@
       if (boton) elegir(grupo, boton);
     });
   });
+
+  actualizarDuracion();
 
   document.getElementById('limpiar-filtros').addEventListener('click', function () {
     document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
