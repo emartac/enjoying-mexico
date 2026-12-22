@@ -2,6 +2,9 @@
 
 Uso: python manage.py buscar_place_id "Enjoying México Valladolid 50 Roma Norte"
 """
+import json
+import urllib.error
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
@@ -19,8 +22,15 @@ class Command(BaseCommand):
             raise CommandError('Falta GOOGLE_PLACES_API_KEY en el archivo .env.')
         try:
             lugares = buscar_lugares(opciones['texto'])
+        except urllib.error.HTTPError as e:
+            # Google explica el motivo en el cuerpo (API no activada, clave restringida, sin facturación...)
+            try:
+                detalle = json.loads(e.read().decode()).get('error', {}).get('message', '')
+            except Exception:
+                detalle = ''
+            raise CommandError(f'Google respondió con un error {e.code}: {detalle or e.reason}')
         except Exception as e:
-            raise CommandError(f'Google respondió con un error: {e}')
+            raise CommandError(f'No se pudo consultar a Google: {e}')
         if not lugares:
             self.stdout.write('No se encontró ningún lugar. Prueba con otro texto.')
             return
