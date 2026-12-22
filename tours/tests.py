@@ -10,7 +10,8 @@ from django.urls import reverse
 from PIL import Image
 
 from . import empresa
-from .models import DiaItinerario, FechaSalida, ImagenCarrusel, Tour, separar_punto_salida
+from .models import (DiaItinerario, FechaSalida, ImagenCarrusel, PrecioHabitacion, Tour,
+                     separar_punto_salida)
 
 HOY = datetime.date.today()
 
@@ -218,6 +219,8 @@ class EditorDeTourBase(TestCase):
             'fechas-0-id': fecha.pk, 'fechas-0-tour': t.pk, 'fechas-0-fecha': fecha.fecha.isoformat(),
             'dias-TOTAL_FORMS': '0', 'dias-INITIAL_FORMS': '0',
             'dias-MIN_NUM_FORMS': '0', 'dias-MAX_NUM_FORMS': '1000',
+            'habitaciones-TOTAL_FORMS': '0', 'habitaciones-INITIAL_FORMS': '0',
+            'habitaciones-MIN_NUM_FORMS': '0', 'habitaciones-MAX_NUM_FORMS': '1000',
         }
         datos.update(extra)
         return datos
@@ -317,6 +320,53 @@ class ItinerarioDesplegableTests(EditorDeTourBase):
         resp = self.client.get(reverse('tours:itinerario', args=[self.tour.slug]))
         self.assertRedirects(resp, reverse('tours:editar', args=[self.tour.slug]) + '#itinerario',
                              fetch_redirect_response=False)
+
+
+class PreciosPorHabitacionTests(EditorDeTourBase):
+    def test_el_editor_guarda_y_borra_habitaciones(self):
+        vieja = PrecioHabitacion.objects.create(tour=self.tour, nombre='Sencilla', personas=1, costo=Decimal('4000'))
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]), self._datos(**{
+            'habitaciones-TOTAL_FORMS': '4', 'habitaciones-INITIAL_FORMS': '1',
+            'habitaciones-0-id': vieja.pk, 'habitaciones-0-tour': self.tour.pk, 'habitaciones-0-nombre': 'Sencilla',
+            'habitaciones-0-personas': '1', 'habitaciones-0-camas': '1', 'habitaciones-0-costo': '4000',
+            'habitaciones-0-DELETE': 'on',
+            'habitaciones-1-nombre': 'Doble', 'habitaciones-1-personas': '2', 'habitaciones-1-camas': '1',
+            'habitaciones-1-costo': '3249', 'habitaciones-1-costo_frecuente': '3149',
+            'habitaciones-2-nombre': 'Cuádruple', 'habitaciones-2-personas': '4', 'habitaciones-2-camas': '2',
+            'habitaciones-2-costo': '3099', 'habitaciones-2-costo_frecuente': '',
+            # Fila agregada y quitada en el editor: va marcada para borrar y sin costo
+            'habitaciones-3-nombre': 'Triple', 'habitaciones-3-personas': '3', 'habitaciones-3-camas': '2',
+            'habitaciones-3-costo': '', 'habitaciones-3-DELETE': 'on',
+        }))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.assertEqual([(h.nombre, h.costo, h.costo_frecuente) for h in self.tour.precios_habitacion.all()],
+                         [('Doble', Decimal('3249'), Decimal('3149')), ('Cuádruple', Decimal('3099'), None)])
+
+    def test_sin_habitaciones_el_tour_se_guarda_igual(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]), self._datos(titulo='Bernal de un día'))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.assertFalse(self.tour.precios_habitacion.exists())
+
+    def test_la_pagina_y_el_pdf_muestran_las_habitaciones(self):
+        PrecioHabitacion.objects.create(tour=self.tour, nombre='Triple', personas=3, camas=2,
+                                        costo=Decimal('3249'), costo_frecuente=Decimal('3149'))
+        PrecioHabitacion.objects.create(tour=self.tour, nombre='Doble', personas=2, camas=1, costo=Decimal('3349'))
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertEqual([h.nombre for h in resp.context['habitaciones']], ['Doble', 'Triple'])
+        self.assertContains(resp, 'Habitación Triple')
+        self.assertContains(resp, '2 camas')
+        self.assertContains(resp, '$3,149.00')
+        self.assertContains(resp, 'bi-person-fill', count=5)
+        # Muchas habitaciones: el PDF pasa las cuentas y los meses a otra hoja sin romperse
+        for n in range(4, 10):
+            PrecioHabitacion.objects.create(tour=self.tour, nombre=f'Para {n}', personas=n, costo=Decimal('2999'))
+        resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+    def test_un_tour_sin_habitaciones_no_muestra_la_seccion(self):
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertNotContains(resp, 'según habitación')
 
 
 class PagoAMesesTests(TestCase):

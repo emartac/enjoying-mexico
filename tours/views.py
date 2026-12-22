@@ -12,7 +12,7 @@ from django.urls import reverse_lazy, reverse
 from django.utils.text import capfirst
 
 from . import empresa
-from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, renglones
+from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion, renglones
 from .forms import TourForm
 
 
@@ -35,6 +35,20 @@ DiaItinerarioFormSet = inlineformset_factory(
                                            'placeholder': 'Opcional, ej.: Pátzcuaro y Janitzio'}),
         'actividades': dj_forms.Textarea(attrs={'class': 'form-control form-control-sm', 'rows': 4,
                                                'placeholder': 'Una actividad por renglón'}),
+    },
+    extra=0, can_delete=True,
+)
+
+_sm = {'class': 'form-control form-control-sm'}
+PrecioHabitacionFormSet = inlineformset_factory(
+    Tour, PrecioHabitacion,
+    fields=['nombre', 'personas', 'camas', 'costo', 'costo_frecuente'],
+    widgets={
+        'nombre': dj_forms.TextInput(attrs={**_sm, 'placeholder': 'Doble'}),
+        'personas': dj_forms.NumberInput(attrs={**_sm, 'min': 1, 'max': 8}),
+        'camas': dj_forms.NumberInput(attrs={**_sm, 'min': 1, 'max': 6}),
+        'costo': dj_forms.NumberInput(attrs={**_sm, 'step': '0.01', 'min': 0}),
+        'costo_frecuente': dj_forms.NumberInput(attrs={**_sm, 'step': '0.01', 'min': 0}),
     },
     extra=0, can_delete=True,
 )
@@ -112,7 +126,7 @@ class TourDetailView(DetailView):
 
     def get_queryset(self):
         return Tour.objects.filter(activo=True).prefetch_related(
-            'fechas', 'carrusel', 'itinerario'
+            'fechas', 'carrusel', 'itinerario', 'precios_habitacion'
         )
 
     def get_context_data(self, **kwargs):
@@ -127,6 +141,7 @@ class TourDetailView(DetailView):
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         ctx['meses'] = empresa.pagos_a_meses(tour.costo)  # ya con comisión bancaria
         ctx['dias_itinerario'] = dias_del_itinerario(tour, ctx['proximas'])
+        ctx['habitaciones'] = list(tour.precios_habitacion.all())
         return ctx
 
 
@@ -135,7 +150,7 @@ def tour_pdf(request, slug):
     from django.http import HttpResponse
     from .pdf import generar_pdf_tour
     tour = get_object_or_404(
-        Tour.objects.prefetch_related('fechas', 'carrusel', 'itinerario'), slug=slug, activo=True)
+        Tour.objects.prefetch_related('fechas', 'carrusel', 'itinerario', 'precios_habitacion'), slug=slug, activo=True)
     respuesta = HttpResponse(generar_pdf_tour(tour), content_type='application/pdf')
     respuesta['Content-Disposition'] = f'inline; filename="{tour.slug}.pdf"'
     return respuesta
@@ -194,13 +209,13 @@ def tour_crear(request):
         form = TourForm(request.POST, request.FILES)
         formset = FechaSalidaFormSet(request.POST, prefix='fechas')
         dias = DiaItinerarioFormSet(request.POST, prefix='dias')
+        habitaciones = PrecioHabitacionFormSet(request.POST, prefix='habitaciones')
         nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
-        if form.is_valid() and formset.is_valid() and dias.is_valid() and not errores_carrusel:
+        if form.is_valid() and formset.is_valid() and dias.is_valid() and habitaciones.is_valid() and not errores_carrusel:
             tour = form.save()
-            formset.instance = tour
-            formset.save()
-            dias.instance = tour
-            dias.save()
+            for conjunto in (formset, dias, habitaciones):
+                conjunto.instance = tour
+                conjunto.save()
             _guardar_carrusel(request, tour, nuevas)
             messages.success(request, f'Tour "{tour.titulo}" creado.')
             return redirect('tours:panel_lista')
@@ -208,11 +223,13 @@ def tour_crear(request):
         form = TourForm()
         formset = FechaSalidaFormSet(prefix='fechas')
         dias = DiaItinerarioFormSet(prefix='dias')
+        habitaciones = PrecioHabitacionFormSet(prefix='habitaciones')
     return render(request, 'tours/panel/formulario.html', {
         'titulo': 'Nuevo tour',
         'form': form,
         'formset': formset,
         'dias': dias,
+        'habitaciones': habitaciones,
         'errores_carrusel': errores_carrusel,
     })
 
@@ -225,11 +242,13 @@ def tour_editar(request, slug):
         form = TourForm(request.POST, request.FILES, instance=tour)
         formset = FechaSalidaFormSet(request.POST, instance=tour, prefix='fechas')
         dias = DiaItinerarioFormSet(request.POST, instance=tour, prefix='dias')
+        habitaciones = PrecioHabitacionFormSet(request.POST, instance=tour, prefix='habitaciones')
         nuevas, errores_carrusel = _fotos_nuevas_carrusel(request)
-        if form.is_valid() and formset.is_valid() and dias.is_valid() and not errores_carrusel:
+        if form.is_valid() and formset.is_valid() and dias.is_valid() and habitaciones.is_valid() and not errores_carrusel:
             form.save()
             formset.save()
             dias.save()
+            habitaciones.save()
             _guardar_carrusel(request, tour, nuevas)
             messages.success(request, 'Tour actualizado.')
             return redirect('tours:panel_lista')
@@ -237,11 +256,13 @@ def tour_editar(request, slug):
         form = TourForm(instance=tour)
         formset = FechaSalidaFormSet(instance=tour, prefix='fechas')
         dias = DiaItinerarioFormSet(instance=tour, prefix='dias')
+        habitaciones = PrecioHabitacionFormSet(instance=tour, prefix='habitaciones')
     return render(request, 'tours/panel/formulario.html', {
         'titulo': f'Editar — {tour.titulo}',
         'form': form,
         'formset': formset,
         'dias': dias,
+        'habitaciones': habitaciones,
         'tour': tour,
         'errores_carrusel': errores_carrusel,
     })

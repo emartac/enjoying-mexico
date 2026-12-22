@@ -16,6 +16,43 @@
         </div>
       </div>
 
+      <div class="card shadow-sm mb-3" id="habitaciones">
+        <div class="card-header fw-semibold"><i class="bi bi-door-open me-1"></i>Precios por habitación <span class="fw-normal text-muted small">(opcional)</span></div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">Para viajes con hospedaje: precio por persona según la habitación. Déjalo vacío en viajes de un día.
+            En la página del tour el "Costo" de arriba se muestra como "Desde", así que ponle el precio más bajo.</p>
+          {{ habitaciones.management_form }}
+          {% if habitaciones.non_form_errors %}<div class="alert alert-danger py-2 small">{{ habitaciones.non_form_errors|join:" " }}</div>{% endif %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-2">
+              <thead class="small text-muted">
+                <tr><th>Habitación</th><th style="width:5.5rem">Personas</th><th style="width:5.5rem">Camas</th>
+                    <th style="width:8rem">Costo normal</th><th style="width:8rem">Viajero frecuente</th><th style="width:2rem"></th></tr>
+              </thead>
+              <tbody id="lista-habitaciones">
+                {% for f in habitaciones %}
+                <tr>
+                  <td>{% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}{{ f.nombre }}
+                    {% if f.errors %}<div class="text-danger small">{% for field, errs in f.errors.items %}{{ errs|join:" " }} {% endfor %}</div>{% endif %}</td>
+                  <td>{{ f.personas }}</td><td>{{ f.camas }}</td><td>{{ f.costo }}</td><td>{{ f.costo_frecuente }}</td>
+                  <td>{% if f.instance.pk %}<label class="small text-muted" title="Eliminar">{{ f.DELETE }} <i class="bi bi-trash"></i></label>{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <template id="plantilla-habitacion">
+            <tr>
+              <td>{% for hidden in habitaciones.empty_form.hidden_fields %}{{ hidden }}{% endfor %}{{ habitaciones.empty_form.nombre }}</td>
+              <td>{{ habitaciones.empty_form.personas }}</td><td>{{ habitaciones.empty_form.camas }}</td>
+              <td>{{ habitaciones.empty_form.costo }}</td><td>{{ habitaciones.empty_form.costo_frecuente }}</td>
+              <td><span class="d-none">{{ habitaciones.empty_form.DELETE }}</span><button type="button" class="btn btn-sm btn-link text-danger p-0 quitar-habitacion" title="Quitar"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+          </template>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-habitacion"><i class="bi bi-plus-lg me-1"></i>Agregar habitación</button>
+        </div>
+      </div>
+
       <div class="card shadow-sm mb-3" id="carrusel">
         <div class="card-header fw-semibold"><i class="bi bi-images me-1"></i>Fotos del carrusel</div>
         <div class="card-body">
@@ -171,6 +208,36 @@
     });
     last.parentNode.insertBefore(nuevo, document.getElementById('btn-add-fecha'));
     totalForms.value = n + 1;
+  });
+})();
+
+// Precios por habitación: agregar filas (Doble → Triple → Cuádruple...)
+(function () {
+  var total = document.querySelector('[name="habitaciones-TOTAL_FORMS"]');
+  var lista = document.getElementById('lista-habitaciones');
+  var plantilla = document.getElementById('plantilla-habitacion').innerHTML;
+  var NOMBRES = {1: 'Sencilla', 2: 'Doble', 3: 'Triple', 4: 'Cuádruple', 5: 'Quíntuple'};
+  document.getElementById('btn-add-habitacion').addEventListener('click', function () {
+    var n = parseInt(total.value, 10);
+    var mayor = 1;
+    lista.querySelectorAll('input[name$="-personas"]').forEach(function (inp) {
+      if (inp.closest('tr').style.display !== 'none') mayor = Math.max(mayor, parseInt(inp.value, 10) || 0);
+    });
+    var tabla = document.createElement('tbody');
+    tabla.innerHTML = plantilla.replace(/__prefix__/g, n);
+    var fila = tabla.firstElementChild;
+    var personas = Math.min(mayor + 1, 8);
+    fila.querySelector('input[name$="-personas"]').value = personas;
+    fila.querySelector('input[name$="-camas"]').value = personas > 2 ? 2 : 1;
+    fila.querySelector('input[name$="-nombre"]').value = NOMBRES[personas] || '';
+    fila.querySelector('.quitar-habitacion').addEventListener('click', function () {
+      // Se marca para borrar: así no se valida ni se guarda
+      fila.querySelector('input[name$="-DELETE"]').checked = true;
+      fila.style.display = 'none';
+    });
+    lista.appendChild(fila);
+    total.value = n + 1;
+    fila.querySelector('input[name$="-costo"]').focus();
   });
 })();
 

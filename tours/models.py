@@ -174,3 +174,23 @@ class DiaItinerario(models.Model):
 
     def __str__(self):
         return f'Día {self.dia}'
+
+
+class PrecioHabitacion(models.Model):
+    """Precio por persona según la habitación (Doble, Triple...). Opcional: los viajes
+    de un día no lo usan y se quedan con el costo general del tour."""
+    tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name='precios_habitacion')
+    nombre = models.CharField('Habitación', max_length=60, help_text='Ej.: Doble, Triple, Cuádruple.')
+    personas = models.PositiveSmallIntegerField('Personas', default=2)
+    camas = models.PositiveSmallIntegerField('Camas', default=1)
+    costo = models.DecimalField('Costo normal por persona', max_digits=10, decimal_places=2)
+    costo_frecuente = models.DecimalField('Costo viajero frecuente por persona', max_digits=10,
+                                          decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        ordering = ['personas', 'pk']
+        verbose_name = 'Precio por habitación'
+        verbose_name_plural = 'Precios por habitación'
+
+    def __str__(self):
+        return f'Habitación {self.nombre}'

@@ -527,32 +527,68 @@ class PDFTour(FPDF):
                     fin = self.texto_en(x + 22 + 4.5, fin, 40, 5.4, punto['hora'])
                 fila = fin + 2.5
 
-    def precios(self):
-        tour = self.tour
-        self.add_page()
-        self.titulo_centrado('Precio y formas de pago', 18, tam=19)
-
-        # Recuadro magenta con los precios
-        y, alto = 34, 38
+    def precios_por_habitacion(self, habitaciones, y):
+        """Recuadro magenta con una fila por habitación; devuelve dónde sigue la página."""
+        con_frecuente = any(h.costo_frecuente for h in habitaciones)
+        fila = 10
+        alto = 23 + len(habitaciones) * fila
         self.set_fill_color(*MAGENTA)
         self.rect(MARGEN, y, CONTENIDO, alto, 'F', round_corners=True, corner_radius=7)
         self.set_text_color(*BLANCO)
         self.set_font('PoppinsSemi', '', 14)
         self.set_xy(MARGEN, y + 4)
         self.cell(CONTENIDO, 8, 'PRECIO POR PERSONA', align='C')
-        precios = [('Normal', tour.costo)]
-        if tour.costo_frecuente:
-            precios.append(('Viajero\nFrecuente', tour.costo_frecuente))
-        ancho = CONTENIDO / len(precios)
-        for i, (etiqueta, monto) in enumerate(precios):
-            x = MARGEN + i * ancho
-            self.set_font('PoppinsSemi', '', 15)
-            n = etiqueta.count('\n') + 1
-            self.texto_en(x + 6, y + 23 - n * 3.4, ancho * .42, 6.8, etiqueta, 'C')
-            self.set_font('Poppins', 'B', 30)
-            self.set_xy(x + ancho * .42, y + 16)
-            self.cell(ancho * .55, 14, _dinero(monto), align='C')
-        y += alto + 8
+        ancho_nombre = CONTENIDO * (.44 if con_frecuente else .58)
+        columnas = 2 if con_frecuente else 1
+        ancho_monto = (CONTENIDO - 16 - ancho_nombre) / columnas
+        x_montos = MARGEN + 8 + ancho_nombre
+        self.set_font('Poppins', '', 10)
+        for i, titulo in enumerate(['Normal', 'Viajero frecuente'][:columnas]):
+            self.set_xy(x_montos + i * ancho_monto, y + 13)
+            self.cell(ancho_monto, 6, titulo, align='C')
+        fila_y = y + 20
+        for h in habitaciones:
+            self.set_font('PoppinsSemi', '', 13)
+            self.set_xy(MARGEN + 10, fila_y)
+            self.cell(ancho_nombre - 2, fila, f'Habitación {h.nombre}  ({h.personas} pers.)')
+            self.set_font('Poppins', 'B', 17)
+            montos = [h.costo, h.costo_frecuente][:columnas]
+            for i, monto in enumerate(montos):
+                self.set_xy(x_montos + i * ancho_monto, fila_y)
+                self.cell(ancho_monto, fila, _dinero(monto) if monto else '-', align='C')
+            fila_y += fila
+        return y + alto + 8
+
+    def precios(self):
+        tour = self.tour
+        self.add_page()
+        self.titulo_centrado('Precio y formas de pago', 18, tam=19)
+
+        # Recuadro magenta con los precios (por habitación, si el tour los tiene)
+        habitaciones = list(tour.precios_habitacion.all())
+        if habitaciones:
+            y = self.precios_por_habitacion(habitaciones, 34)
+        else:
+            y, alto = 34, 38
+            self.set_fill_color(*MAGENTA)
+            self.rect(MARGEN, y, CONTENIDO, alto, 'F', round_corners=True, corner_radius=7)
+            self.set_text_color(*BLANCO)
+            self.set_font('PoppinsSemi', '', 14)
+            self.set_xy(MARGEN, y + 4)
+            self.cell(CONTENIDO, 8, 'PRECIO POR PERSONA', align='C')
+            precios = [('Normal', tour.costo)]
+            if tour.costo_frecuente:
+                precios.append(('Viajero\nFrecuente', tour.costo_frecuente))
+            ancho = CONTENIDO / len(precios)
+            for i, (etiqueta, monto) in enumerate(precios):
+                x = MARGEN + i * ancho
+                self.set_font('PoppinsSemi', '', 15)
+                n = etiqueta.count('\n') + 1
+                self.texto_en(x + 6, y + 23 - n * 3.4, ancho * .42, 6.8, etiqueta, 'C')
+                self.set_font('Poppins', 'B', 30)
+                self.set_xy(x + ancho * .42, y + 16)
+                self.cell(ancho * .55, 14, _dinero(monto), align='C')
+            y += alto + 8
 
         # Anticipo en recuadro de borde negro
         if tour.anticipo:
@@ -581,6 +617,9 @@ class PDFTour(FPDF):
             else:
                 lineas_cuenta.append(('Nombre', empresa.TITULAR_CUENTAS))
             alto = max(lado, len(lineas_cuenta) * 7) + 6
+            if y + alto > LIMITE:  # muchas habitaciones: las cuentas siguen en otra hoja
+                self.add_page()
+                y = self.franja() + 6
             self.set_fill_color(200, 200, 200)
             self.rect(x_logo + 1.2, y + 1.2, lado, lado, 'F')
             self.set_fill_color(*BLANCO)
@@ -610,6 +649,9 @@ class PDFTour(FPDF):
             y += alto + 2
 
         # Meses
+        if y > LIMITE - 62:  # con muchas habitaciones, los meses pasan a otra hoja
+            self.add_page()
+            y = self.franja() + 6
         y += 3
         self.set_draw_color(*GRIS_CLARO)
         self.line(MARGEN + 10, y, ANCHO - MARGEN - 10, y)

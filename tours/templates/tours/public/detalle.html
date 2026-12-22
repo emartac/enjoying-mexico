@@ -84,6 +84,9 @@
   @media (min-width: 992px) { .em-reserva { position: sticky; top: 96px; } }
   .em-reserva .monto { font-size: 2rem; font-weight: 700; line-height: 1; }
   .em-precio-frecuente { background: #EEF8EA; color: #22780A; border-radius: 10px; padding: .55rem .8rem; font-size: .9rem; }
+  .em-habitacion { padding: .6rem 0; border-bottom: 1px solid var(--em-borde); }
+  .em-habitacion:last-child { border-bottom: 0; }
+  .em-hab-personas { color: var(--em-rosa); letter-spacing: -.25em; white-space: nowrap; }
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
 </style>
@@ -242,6 +245,21 @@
         </div>
         {% if tour.costo_frecuente %}
         <div class="em-precio-frecuente mb-3"><i class="bi bi-star-fill me-1"></i>Viajero frecuente: <strong>{{ tour.costo_frecuente|dinero }}</strong></div>
+        {% endif %}
+        {% if habitaciones %}
+        <div class="em-habitaciones mb-3">
+          <div class="fw-semibold text-uppercase text-muted mb-1" style="letter-spacing:.06em;font-size:.72rem;">Precio por persona según habitación</div>
+          {% for h in habitaciones %}
+          <div class="em-habitacion">
+            <div class="d-flex align-items-center gap-2 fw-semibold">
+              <span class="em-hab-personas" aria-hidden="true">{% for _ in ""|ljust:h.personas %}<i class="bi bi-person-fill"></i>{% endfor %}</span>
+              Habitación {{ h.nombre }}
+              <span class="text-muted fw-normal small">· {{ h.camas }} cama{{ h.camas|pluralize }}</span>
+            </div>
+            <div class="small">Normal: <strong>{{ h.costo|dinero }}</strong>{% if h.costo_frecuente %} <span class="text-muted">/</span> Viajero frecuente: <strong class="text-success">{{ h.costo_frecuente|dinero }}</strong>{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
         {% endif %}
         {% if tour.anticipo %}
         <p class="small mb-3"><i class="bi bi-bookmark-check me-1" style="color: var(--em-rosa);"></i>Aparta con <strong>{{ tour.anticipo|dinero }}</strong> por persona y liquida hasta una semana antes del viaje.</p>
