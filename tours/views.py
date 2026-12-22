@@ -9,10 +9,10 @@ from django.forms import inlineformset_factory
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy, reverse
-from django.utils.text import capfirst
 
 from . import empresa
-from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion, renglones
+from .models import (MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion,
+                     dias_del_itinerario, renglones)
 from .forms import TourForm
 
 
@@ -101,24 +101,6 @@ class IndexView(ListView):
         return ctx
 
 
-DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
-
-
-def dias_del_itinerario(tour, proximas):
-    """[{'dia', 'semana', 'titulo', 'actividades'}] para el itinerario de la página.
-
-    El día de la semana sale de las próximas salidas (o de todas, si ya pasaron) y solo
-    se pone si todas caen en el mismo día: si una sale viernes y otra sábado, no se sabe."""
-    fechas = proximas or [f.fecha for f in tour.fechas.all()]
-    inicio = {f.weekday() for f in fechas}
-    inicio = inicio.pop() if len(inicio) == 1 else None
-    return [{
-        'dia': d.dia,
-        'semana': DIAS_SEMANA[(inicio + d.dia - 1) % 7] if inicio is not None else '',
-        'titulo': capfirst(d.titulo),
-        'actividades': renglones(d.actividades),
-    } for d in tour.itinerario.all()]
-
 class TourDetailView(DetailView):
     model = Tour
     template_name = 'tours/public/detalle.html'
@@ -151,7 +133,8 @@ def tour_pdf(request, slug):
     from .pdf import generar_pdf_tour
     tour = get_object_or_404(
         Tour.objects.prefetch_related('fechas', 'carrusel', 'itinerario', 'precios_habitacion'), slug=slug, activo=True)
-    respuesta = HttpResponse(generar_pdf_tour(tour), content_type='application/pdf')
+    url_tour = request.build_absolute_uri(reverse('tours:detalle', args=[tour.slug]))
+    respuesta = HttpResponse(generar_pdf_tour(tour, url_tour), content_type='application/pdf')
     respuesta['Content-Disposition'] = f'inline; filename="{tour.slug}.pdf"'
     return respuesta
 

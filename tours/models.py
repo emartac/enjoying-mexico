@@ -194,3 +194,22 @@ class PrecioHabitacion(models.Model):
 
     def __str__(self):
         return f'Habitación {self.nombre}'
+
+
+DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+
+
+def dias_del_itinerario(tour, proximas):
+    """[{'dia', 'semana', 'titulo', 'actividades'}] para la página del tour y el PDF.
+
+    El día de la semana sale de las próximas salidas (o de todas, si ya pasaron) y solo
+    se pone si todas caen en el mismo día: si una sale viernes y otra sábado, no se sabe."""
+    fechas = proximas or [f.fecha for f in tour.fechas.all()]
+    inicio = {f.weekday() for f in fechas}
+    inicio = inicio.pop() if len(inicio) == 1 else None
+    return [{
+        'dia': d.dia,
+        'semana': DIAS_SEMANA[(inicio + d.dia - 1) % 7] if inicio is not None else '',
+        'titulo': capfirst(d.titulo),
+        'actividades': renglones(d.actividades),
+    } for d in tour.itinerario.all()]

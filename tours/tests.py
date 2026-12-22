@@ -369,6 +369,70 @@ class PreciosPorHabitacionTests(EditorDeTourBase):
         self.assertNotContains(resp, 'según habitación')
 
 
+class FolletoPDFTests(EditorDeTourBase):
+    """El PDF completo con fotos de verdad, habitaciones, itinerario y códigos QR."""
+
+    def _imagen(self, color):
+        from django.core.files.base import ContentFile
+        datos = BytesIO()
+        Image.new('RGB', (320, 220), color).save(datos, 'JPEG')
+        return ContentFile(datos.getvalue())
+
+    def test_folleto_completo(self):
+        t = self.tour
+        t.imagen_principal.save('portada.jpg', self._imagen('teal'), save=False)
+        t.tipo_transporte, t.hotel, t.tiempo_traslado = 'Camioneta de 20 pasajeros', 'Misión San Manuel', '7 horas'
+        t.anticipo = Decimal('700')
+        t.costo_frecuente = Decimal('1199')
+        t.no_incluye = 'Comidas\nPropinas'
+        t.save()
+        ImagenCarrusel.objects.filter(tour=t).delete()
+        for n, color in enumerate(['red', 'green', 'blue', 'orange', 'purple']):
+            foto = ImagenCarrusel(tour=t, orden=n, texto=f'Lugar {n}' if n % 2 == 0 else '')
+            foto.imagen.save(f'f{n}.jpg', self._imagen(color), save=True)
+        for d in (1, 2):
+            DiaItinerario.objects.create(tour=t, dia=d, titulo=f'Día de prueba {d}', actividades='Visita\nComida\nPaseo')
+        PrecioHabitacion.objects.create(tour=t, nombre='Doble', personas=2, camas=1, costo=Decimal('3249'),
+                                        costo_frecuente=Decimal('3149'))
+        PrecioHabitacion.objects.create(tour=t, nombre='Triple', personas=3, camas=2, costo=Decimal('3199'))
+        resp = self.client.get(reverse('tours:pdf', args=[t.slug]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+    def test_qr_y_dias_del_itinerario(self):
+        from .pdf import PDFTour, _qr
+        self.assertIsNotNone(_qr('https://wa.me/525544652641'))
+        DiaItinerario.objects.create(tour=self.tour, dia=1, actividades='salida')
+        pdf = PDFTour(self.tour, 'https://ejemplo.com/tour/bernal/')
+        self.assertEqual(pdf.dias[0]['actividades'], ['Salida'])
+        self.assertTrue(pdf.generar().startswith(b'%PDF'))
+
+
+class DuplicarTourTests(TestCase):
+    def test_crea_y_borra_copias_de_prueba(self):
+        from io import StringIO
+        from django.core.management import call_command
+        original = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)])
+        ImagenCarrusel.objects.create(tour=original, imagen='tours/carrusel/a.jpg', texto='Peña', orden=1)
+        DiaItinerario.objects.create(tour=original, dia=1, actividades='Subida')
+        PrecioHabitacion.objects.create(tour=original, nombre='Doble', personas=2, costo=Decimal('3000'))
+        call_command('duplicar_tour', original.slug, copias=2, stdout=StringIO())
+        call_command('duplicar_tour', original.slug, copias=1, stdout=StringIO())
+        copias = Tour.objects.filter(titulo__startswith='Bernal (prueba').order_by('titulo')
+        self.assertEqual([c.titulo for c in copias], ['Bernal (prueba 1)', 'Bernal (prueba 2)', 'Bernal (prueba 3)'])
+        primera = copias[0]
+        self.assertNotEqual(primera.slug, original.slug)
+        self.assertEqual(primera.fechas.get().fecha, HOY + datetime.timedelta(days=5 + 14))
+        self.assertEqual(primera.carrusel.get().texto, 'Peña')
+        self.assertEqual(primera.itinerario.count(), 1)
+        self.assertEqual(primera.precios_habitacion.count(), 1)
+        self.assertEqual(len(self.client.get(reverse('tours:index')).context['tours']), 4)
+
+        call_command('duplicar_tour', borrar=True, stdout=StringIO())
+        self.assertEqual(list(Tour.objects.values_list('titulo', flat=True)), ['Bernal'])
+        self.assertEqual(original.carrusel.count(), 1)
+
+
 class PagoAMesesTests(TestCase):
     def test_suma_comision_y_redondea_al_peso(self):
         # $1,299: 3 meses +11% = 480.63 → 481; 6 +15.5% = 250.06 → 250;

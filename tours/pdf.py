@@ -1,54 +1,51 @@
 """PDF informativo de un tour, armado con sus datos (sin subir nada a mano).
 
-Imita el folleto que Enjoying México hacía a mano: portada con foto, descripción
-con íconos, itinerario con fotos escalonadas, qué incluye y puntos de reunión,
-precio y formas de pago, viajero frecuente, pasos para reservar y contacto.
-Usa fpdf2 y las mismas fuentes del pase de abordar.
+Diseño "Folleto Enjoying", con los colores y la letra del sitio público:
+portada con foto, "tu viaje de un vistazo", itinerario en línea de tiempo con
+fotos, qué incluye y puntos de salida, precios (por habitación, anticipo, meses
+y cuentas) y un cierre con códigos QR para apartar por WhatsApp o ver el tour.
 """
 import datetime
+import urllib.parse
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
-from django.utils.text import capfirst
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue, XPos, YPos
 
 from reservaciones.utils import FUENTES, LOGO_PDF
 
 from . import empresa
-from .models import MESES_ES, renglones
+from .models import MESES_ES, dias_del_itinerario, renglones
 
 ANCHO, ALTO = 215.9, 279.4   # carta, en mm
 MARGEN = 18
 CONTENIDO = ANCHO - 2 * MARGEN
-ALTO_PIE = 10
+ALTO_PIE = 12
 LIMITE = ALTO - ALTO_PIE - 6  # el contenido no baja de aquí
 PX_POR_MM = 7                 # resolución de las fotos (~180 dpi)
 
-ROSA = (214, 51, 132)
-MAGENTA = (211, 41, 138)
-NARANJA = (245, 145, 30)
-VERDE = (64, 160, 30)
-VERDE_PIE = (76, 175, 38)
-AZUL = (52, 152, 219)
-AMARILLO = (241, 196, 15)
-ROJO = (236, 80, 80)
-ROJO_OSCURO = (192, 20, 20)
-TINTA = (40, 40, 40)
-GRIS = (95, 95, 95)
-GRIS_CLARO = (170, 170, 170)
+# Colores del sitio público
+ROSA = (201, 68, 136)
+ROSA_OSCURO = (168, 51, 111)
+ROSA_CLARO = (251, 234, 242)
+VERDE = (48, 150, 15)
+VERDE_CLARO = (234, 246, 229)
+ROJO = (200, 55, 60)
+ROJO_CLARO = (252, 236, 236)
+TINTA = (43, 34, 48)
+GRIS = (107, 100, 112)
+BORDE = (238, 229, 233)
+CREMA = (255, 249, 244)
 BLANCO = (255, 255, 255)
+WHATSAPP = (37, 211, 102)
 
 PASOS = [
-    ('Consulta', 'Contáctanos y confirma la disponibilidad de lugares.'),
-    ('Reserva', 'Puedes hacer el pago completo o el apartado de tus lugares. '
-                'Utiliza cualquiera de nuestros medios de pago.'),
-    ('Confirma tus datos', 'Envíanos la imagen de tu comprobante junto con los datos de los viajeros: '
-                           'nombre, teléfono, correo y cumpleaños (opcional).'),
-    ('Recibe tu reserva', 'Recibe en tu correo tu reservación detallada.'),
-    ('Liquida tu lugar', 'Haz tu pago completo para recibir tu pase de abordar.'),
+    ('Elige tu fecha', 'Escríbenos por WhatsApp y te confirmamos los lugares disponibles.'),
+    ('Aparta tu lugar', 'Paga el anticipo y envíanos tu comprobante con los datos de los viajeros.'),
+    ('Liquida y viaja', 'Liquida una semana antes y recibe tu pase de abordar por correo.'),
 ]
 
 
@@ -112,10 +109,28 @@ def _franja_bordado(ancho_mm, alto_mm):
     return _jpg(tira.crop((izq, arriba, izq + ancho_px, arriba + alto_px)))
 
 
+def _qr(texto):
+    """Código QR en PNG, o None si falta la librería segno."""
+    try:
+        import segno
+    except ImportError:
+        return None
+    buf = BytesIO()
+    segno.make(texto, error='m', micro=False).save(buf, kind='png', scale=10, border=1, dark='#2B2230')
+    buf.seek(0)
+    return buf
+
+
+def _etiqueta_cuenta(etiqueta):
+    """'Tarjeta BBVA' → 'Tarjeta', 'Cuenta' y 'CLABE' se quedan."""
+    return etiqueta.split(' ')[0]
+
+
 class PDFTour(FPDF):
-    def __init__(self, tour):
+    def __init__(self, tour, url_tour=''):
         super().__init__(format='Letter')
         self.tour = tour
+        self.url_tour = url_tour or f'https://{empresa.SITIO}/tour/{tour.slug}/'
         self.set_margins(MARGEN, 16, MARGEN)
         self.set_auto_page_break(False)  # cada página se acomoda a mano
         self.set_title(tour.titulo)
@@ -127,24 +142,27 @@ class PDFTour(FPDF):
         hoy = datetime.date.today()
         self.fechas = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         self.fotos = list(tour.carrusel.all())
-        self.sin_pie = set()  # páginas a sangre (portada, collage, contacto)
+        self.habitaciones = list(tour.precios_habitacion.all())
+        self.dias = dias_del_itinerario(tour, self.fechas)
+        self.sin_pie = set()  # páginas con diseño propio (portada y cierre)
         self._franja = None
 
     # ── Piezas comunes ──────────────────────────────────────────────────────
     def footer(self):
         if self.page_no() in self.sin_pie:
             return
-        self.set_fill_color(*VERDE_PIE)
-        self.rect(0, ALTO - ALTO_PIE, ANCHO, ALTO_PIE, 'F')
-        self.texto_espaciado(empresa.SITIO.upper(), ALTO - ALTO_PIE, ALTO_PIE, 9, BLANCO)
-
-    def texto_espaciado(self, texto, y, alto, tam, color, fuente='PoppinsSemi', espacio=2.5):
-        self.set_font(fuente, '', tam)
-        self.set_text_color(*color)
-        self.set_char_spacing(espacio)
-        self.set_xy(0, y)
-        self.cell(ANCHO, alto, texto, align='C')
-        self.set_char_spacing(0)
+        y = ALTO - ALTO_PIE
+        self.set_draw_color(*BORDE)
+        self.set_line_width(.3)
+        self.line(MARGEN, y, ANCHO - MARGEN, y)
+        self.set_font('Poppins', '', 8)
+        self.set_text_color(*GRIS)
+        self.set_xy(MARGEN, y + 1.5)
+        self.cell(CONTENIDO / 3, 6, empresa.SITIO)
+        self.cell(CONTENIDO / 3, 6, str(self.page_no()), align='C')
+        self.cell(CONTENIDO / 3, 6, f'WhatsApp {empresa.TELEFONO}', align='R')
+        self.set_fill_color(*ROSA)
+        self.rect(0, ALTO - 1.8, ANCHO, 1.8, 'F')
 
     def pagina_a_sangre(self):
         self.add_page()
@@ -153,19 +171,31 @@ class PDFTour(FPDF):
     def franja(self):
         """Bordado de colores arriba de la página; devuelve dónde termina."""
         if self._franja is None:
-            self._franja = _franja_bordado(ANCHO, 15) or False
+            self._franja = _franja_bordado(ANCHO, 12) or False
         if self._franja:
             self._franja.seek(0)
-            self.image(self._franja, x=0, y=0, w=ANCHO, h=15)
-        return 15
+            self.image(self._franja, x=0, y=0, w=ANCHO, h=12)
+        else:
+            self.set_fill_color(*ROSA)
+            self.rect(0, 0, ANCHO, 4, 'F')
+        return 12
 
-    def titulo_centrado(self, texto, y, tam=19, color=TINTA, logo=True):
-        if logo:
-            self.image(str(LOGO_PDF), x=ANCHO - MARGEN - 44, y=y - 6, w=44)
-        self.set_font('Poppins', 'B', tam)
-        self.set_text_color(*color)
+    def nueva_pagina(self, titulo, ceja=''):
+        """Página con bordado, frase de adorno, título y logo; devuelve dónde empieza el contenido."""
+        self.add_page()
+        y = self.franja() + 9
+        if ceja:
+            self.set_font('Kaushan', '', 15)
+            self.set_text_color(*ROSA)
+            self.set_xy(MARGEN, y)
+            self.cell(CONTENIDO * .7, 7, ceja)
+            y += 7
+        self.set_font('Poppins', 'B', 22)
+        self.set_text_color(*TINTA)
         self.set_xy(MARGEN, y)
-        self.cell(CONTENIDO, 10, texto.upper(), align='C')
+        self.cell(CONTENIDO * .74, 11, titulo)
+        self.image(str(LOGO_PDF), x=ANCHO - MARGEN - 34, y=y - 5, w=34)
+        return y + 17
 
     def lineas(self, ancho, alto_linea, texto):
         return len(self.multi_cell(ancho, alto_linea, texto, dry_run=True, output=MethodReturnValue.LINES))
@@ -175,658 +205,809 @@ class PDFTour(FPDF):
         self.multi_cell(ancho, alto_linea, texto, align=alinear, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         return self.get_y()
 
-    # ── Íconos dibujados ────────────────────────────────────────────────────
-    def icono_reloj(self, cx, cy, r=9):
-        self.set_fill_color(255, 244, 232)
-        self.set_draw_color(*ROJO)
-        self.set_line_width(2)
-        self.ellipse(cx - r, cy - r, 2 * r, 2 * r, 'DF')
-        self.set_line_width(1.2)
-        self.line(cx, cy, cx, cy - r * .6)
-        self.line(cx, cy, cx + r * .45, cy + r * .2)
+    def ajustar_fuente(self, familia, estilo, tam, texto, ancho, minimo=7):
+        """Achica la letra hasta que el texto quepa en una línea del ancho dado."""
+        self.set_font(familia, estilo, tam)
+        while self.get_string_width(texto) > ancho and tam > minimo:
+            tam -= .5
+            self.set_font(familia, estilo, tam)
+        return tam
 
-    def icono_flecha(self, cx, cy, color, hacia_izquierda):
-        s = 8.5
-        self.set_draw_color(*color)
-        self.set_fill_color(*color)
-        self.set_line_width(1.8)
-        if hacia_izquierda:   # salida: recuadro abierto a la derecha, flecha hacia adentro
-            self.polyline([(cx + s, cy - s), (cx - s, cy - s), (cx - s, cy + s), (cx + s, cy + s)])
-            self.line(cx + s * 1.05, cy, cx - s * .3, cy)
-            self.polygon([(cx - s * .55, cy), (cx - s * .1, cy - s * .4), (cx - s * .1, cy + s * .4)], style='F')
-        else:                 # regreso: recuadro abierto a la izquierda, flecha hacia afuera
-            self.polyline([(cx - s, cy - s), (cx + s, cy - s), (cx + s, cy + s), (cx - s, cy + s)])
-            self.line(cx - s * 1.05, cy, cx + s * .3, cy)
-            self.polygon([(cx + s * .55, cy), (cx + s * .1, cy - s * .4), (cx + s * .1, cy + s * .4)], style='F')
+    def tarjeta(self, x, y, w, h, fondo=BLANCO, borde=BORDE, radio=4):
+        self.set_fill_color(*fondo)
+        if borde:
+            self.set_draw_color(*borde)
+            self.set_line_width(.3)
+        self.rect(x, y, w, h, 'DF' if borde else 'F', round_corners=True, corner_radius=radio)
 
-    def icono_personas(self, cx, cy):
-        for dx, color in ((-6, AZUL), (6, AZUL), (0, NARANJA)):
-            adelante = dx == 0
-            r = 3.4 if adelante else 3
-            self.set_fill_color(*color)
-            self.ellipse(cx + dx - r, cy - 7 + (1 if adelante else 0), 2 * r, 2 * r, 'F')
-            self.rect(cx + dx - (5.5 if adelante else 4.5), cy + (1 if adelante else 0), 11 if adelante else 9, 7,
-                      'F', round_corners=True, corner_radius=3)
+    def pastilla(self, x, y, texto, fondo, color, fuente=('PoppinsSemi', '', 10), alto=9, opacidad=None):
+        """Etiqueta redondeada; devuelve el ancho que ocupó."""
+        self.set_font(*fuente)
+        ancho = self.get_string_width(texto) + alto * 1.2
+        if opacidad is None:
+            self.set_fill_color(*fondo)
+            self.rect(x, y, ancho, alto, 'F', round_corners=True, corner_radius=alto / 2)
+        else:
+            with self.local_context(fill_opacity=opacidad):
+                self.set_fill_color(*fondo)
+                self.rect(x, y, ancho, alto, 'F', round_corners=True, corner_radius=alto / 2)
+        self.set_text_color(*color)
+        self.set_xy(x, y)
+        self.cell(ancho, alto, texto, align='C')
+        return ancho
 
-    def icono_autobus(self, x, y):
-        self.set_fill_color(*ROJO)
-        self.rect(x, y, 16, 15, 'F', round_corners=True, corner_radius=2.5)
-        self.set_fill_color(225, 240, 250)
-        self.rect(x + 2, y + 2.5, 12, 6, 'F')
-        self.set_fill_color(*TINTA)
-        self.ellipse(x + 2, y + 14, 3.5, 3.5, 'F')
-        self.ellipse(x + 10.5, y + 14, 3.5, 3.5, 'F')
+    def nota(self, y, texto):
+        self.set_font('Poppins', '', 8)
+        self.set_text_color(*GRIS)
+        return self.texto_en(MARGEN, y, CONTENIDO, 4.2, texto)
 
-    def icono_mapa(self, x, y):
-        self.set_fill_color(232, 236, 245)
-        self.set_draw_color(150, 120, 170)
+    # ── Íconos dibujados (rosa sobre un círculo rosa claro) ─────────────────
+    def icono(self, tipo, cx, cy, r=6):
+        self.set_fill_color(*ROSA_CLARO)
+        self.ellipse(cx - r, cy - r, 2 * r, 2 * r, 'F')
+        self.set_draw_color(*ROSA)
+        self.set_fill_color(*ROSA)
         self.set_line_width(.6)
-        self.polygon([(x, y + 3), (x + 5.5, y + 1), (x + 11, y + 3), (x + 16.5, y + 1), (x + 16.5, y + 14),
-                      (x + 11, y + 16), (x + 5.5, y + 14), (x, y + 16)], style='DF')
-        self.set_fill_color(*ROJO)
-        self.ellipse(x + 8.5, y - 1, 5, 5, 'F')
-        self.polygon([(x + 9, y + 2.6), (x + 13, y + 2.6), (x + 11, y + 7)], style='F')
+        if tipo == 'reloj':
+            self.ellipse(cx - 3.2, cy - 3.2, 6.4, 6.4, 'D')
+            self.line(cx, cy, cx, cy - 2.1)
+            self.line(cx, cy, cx + 1.6, cy + .8)
+        elif tipo == 'calendario':
+            self.rect(cx - 3.2, cy - 2.6, 6.4, 5.6, 'D')
+            self.rect(cx - 3.2, cy - 2.6, 6.4, 1.6, 'F')
+            self.line(cx - 1.6, cy - 3.6, cx - 1.6, cy - 2.2)
+            self.line(cx + 1.6, cy - 3.6, cx + 1.6, cy - 2.2)
+        elif tipo in ('salida', 'regreso'):
+            s = 1 if tipo == 'salida' else -1
+            self.line(cx - 3 * s, cy, cx + 1.6 * s, cy)
+            self.polygon([(cx + 3.4 * s, cy), (cx + 1.2 * s, cy - 1.9), (cx + 1.2 * s, cy + 1.9)], style='F')
+        elif tipo == 'registro':
+            self.persona(cx, cy - .4, 6.4, ROSA)
+        elif tipo == 'bus':
+            self.rect(cx - 3.3, cy - 3.2, 6.6, 5.6, 'F', round_corners=True, corner_radius=1)
+            self.set_fill_color(*BLANCO)
+            self.rect(cx - 2.5, cy - 2.4, 5, 2, 'F')
+            self.set_fill_color(*ROSA_OSCURO)
+            self.ellipse(cx - 2.7, cy + 1.8, 1.8, 1.8, 'F')
+            self.ellipse(cx + .9, cy + 1.8, 1.8, 1.8, 'F')
+        elif tipo == 'hotel':
+            self.rect(cx - 2.8, cy - 3.6, 5.6, 7.2, 'F')
+            self.set_fill_color(*BLANCO)
+            for fila in range(3):
+                for col in range(2):
+                    self.rect(cx - 1.8 + col * 2.2, cy - 2.7 + fila * 2, 1.4, 1.2, 'F')
+        elif tipo == 'ruta':
+            self.ellipse(cx - 2.3, cy - 3.8, 4.6, 4.6, 'F')
+            self.polygon([(cx - 2, cy - .8), (cx + 2, cy - .8), (cx, cy + 3.4)], style='F')
+            self.set_fill_color(*BLANCO)
+            self.ellipse(cx - .9, cy - 2.4, 1.8, 1.8, 'F')
+        elif tipo == 'dinero':
+            self.set_font('Poppins', 'B', 11)
+            self.set_text_color(*ROSA)
+            self.set_xy(cx - r, cy - r)
+            self.cell(2 * r, 2 * r, '$', align='C')
 
-    def icono_alerta(self, x, y, lado=18):
-        self.set_fill_color(225, 20, 50)
-        self.polygon([(x + lado / 2, y), (x + lado, y + lado * .88), (x, y + lado * .88)], style='F')
-        self.set_font('Poppins', 'B', 15)
-        self.set_text_color(*BLANCO)
-        self.set_xy(x, y + 4)
-        self.cell(lado, 10, '!', align='C')
+    def persona(self, cx, cy, s, color):
+        self.set_fill_color(*color)
+        self.ellipse(cx - s * .26, cy - s * .52, s * .52, s * .52, 'F')
+        self.rect(cx - s * .42, cy + s * .04, s * .84, s * .5, 'F', round_corners=True, corner_radius=s * .2)
 
-    # ── Páginas ─────────────────────────────────────────────────────────────
+    def palomita(self, x, y, s=3.6):
+        self.set_draw_color(*VERDE)
+        self.set_line_width(.8)
+        self.polyline([(x, y + s * .55), (x + s * .38, y + s * .92), (x + s, y + s * .1)])
+
+    def tache(self, x, y, s=3):
+        self.set_draw_color(*ROJO)
+        self.set_line_width(.8)
+        self.line(x, y, x + s, y + s)
+        self.line(x + s, y, x, y + s)
+
+    def icono_contacto(self, tipo, x, y, lado=11):
+        """Íconos de redes y oficina dibujados (no dependen de fuentes de íconos)."""
+        if tipo == 'facebook':
+            self.set_fill_color(24, 119, 242)
+            self.ellipse(x, y, lado, lado, 'F')
+            self.set_font('Poppins', 'B', lado * 1.25)
+            self.set_text_color(*BLANCO)
+            self.set_xy(x, y + lado * .06)
+            self.cell(lado, lado, 'f', align='C')
+        elif tipo == 'instagram':
+            self.set_fill_color(214, 41, 118)
+            self.rect(x, y, lado, lado, 'F', round_corners=True, corner_radius=lado * .3)
+            self.set_draw_color(*BLANCO)
+            self.set_line_width(.8)
+            self.rect(x + lado * .2, y + lado * .2, lado * .6, lado * .6, 'D', round_corners=True, corner_radius=lado * .17)
+            self.ellipse(x + lado * .36, y + lado * .36, lado * .28, lado * .28, 'D')
+        elif tipo == 'whatsapp':
+            self.set_fill_color(*WHATSAPP)
+            self.ellipse(x, y, lado, lado, 'F')
+            self.polygon([(x + lado * .1, y + lado * 1.02), (x + lado * .2, y + lado * .64),
+                          (x + lado * .42, y + lado * .88)], style='F')
+            self.set_draw_color(*BLANCO)
+            self.set_line_width(.9)
+            self.ellipse(x + lado * .22, y + lado * .22, lado * .56, lado * .56, 'D')
+        else:
+            self.set_fill_color(*ROSA)
+            self.ellipse(x + lado * .15, y, lado * .7, lado * .7, 'F')
+            self.polygon([(x + lado * .2, y + lado * .5), (x + lado * .8, y + lado * .5), (x + lado * .5, y + lado)],
+                         style='F')
+            self.set_fill_color(*BLANCO)
+            self.ellipse(x + lado * .36, y + lado * .2, lado * .28, lado * .28, 'F')
+
+    # ── 1. Portada ──────────────────────────────────────────────────────────
     def portada(self):
         tour = self.tour
         self.pagina_a_sangre()
         foto = _foto(tour.imagen_principal, ANCHO, ALTO)
         if foto:
             self.image(foto, x=0, y=0, w=ANCHO, h=ALTO)
-            # Oscurece un poco arriba (logo y título) y abajo (dirección web)
-            with self.local_context(fill_opacity=0.28):
-                self.set_fill_color(10, 10, 30)
-                self.rect(0, 0, ANCHO, 140, 'F')
-                self.rect(0, ALTO - 34, ANCHO, 34, 'F')
         else:
-            self.set_fill_color(*MAGENTA)
+            self.set_fill_color(*ROSA)
             self.rect(0, 0, ANCHO, ALTO, 'F')
+        # Velo arriba para el logo y degradado oscuro abajo para el texto
+        with self.local_context(fill_opacity=.22):
+            self.set_fill_color(*TINTA)
+            self.rect(0, 0, ANCHO, 42, 'F')
+        y0, bandas = ALTO * .4, 16
+        alto_banda = (ALTO - y0) / bandas
+        for i in range(bandas):
+            with self.local_context(fill_opacity=min(.85, .05 + i * .055)):
+                self.set_fill_color(*TINTA)
+                self.rect(0, y0 + i * alto_banda, ANCHO, alto_banda, 'F')
 
         logo = _imagen_sitio('logoborde.png')
         if logo:
-            self.image(logo, x=(ANCHO - 76) / 2, y=14, w=76)
+            self.image(logo, x=MARGEN, y=12, w=62)
 
-        # Título en letra de pincel con sombra, en una o dos líneas
-        tam = 66
-        self.set_font('Kaushan', '', tam)
-        while self.lineas(CONTENIDO, tam * .44, tour.titulo) > 2 and tam > 36:
-            tam -= 3
-            self.set_font('Kaushan', '', tam)
-        alto_linea = tam * .44
-        for dx, dy, color in ((1, 1.2, (25, 25, 35)), (0, 0, BLANCO)):
-            self.set_text_color(*color)
-            y = self.texto_en(MARGEN + dx, 46 + dy, CONTENIDO, alto_linea, tour.titulo, 'C')
-        y += 3
-        # Trazo blanco tipo pincel bajo el título
-        self.set_fill_color(*BLANCO)
-        self.polygon([(ANCHO / 2 - 56, y + .6), (ANCHO / 2 + 56, y), (ANCHO / 2 + 54, y + 1.6),
-                      (ANCHO / 2 - 54, y + 2.2)], style='F')
-        y += 8
-
-        subtitulo = capfirst(tour.subtitulo_tarjeta or tour.titulo_descripcion)
-        if subtitulo:
-            self.set_font('Poppins', 'B', 19)
-            self.set_char_spacing(1.2)
-            for dx, dy, color in ((.6, .7, (25, 25, 35)), (0, 0, BLANCO)):
-                self.set_text_color(*color)
-                fin = self.texto_en(MARGEN + dx, y + dy, CONTENIDO, 9, subtitulo.upper(), 'C')
-            self.set_char_spacing(0)
-
-        self.texto_espaciado(empresa.SITIO.upper(), ALTO - 22, 10, 15, BLANCO, fuente='Poppins', espacio=3.4)
-
-    def descripcion(self):
-        tour = self.tour
-        self.add_page()
-        y = self.franja() + 10
-        self.set_font('Poppins', '', 17)
-        self.set_text_color(*ROSA)
-        y = self.texto_en(MARGEN, y, CONTENIDO, 8.5, (tour.titulo_descripcion or tour.titulo).upper(), 'C') + 5
-
-        # Si la descripción es muy larga, la letra se achica para que quepa en la página
-        tam = 11.5
-        self.set_char_spacing(.35)
-        self.set_font('Poppins', '', tam)
-        while self.lineas(CONTENIDO, tam * .63, tour.descripcion) * tam * .63 > LIMITE - y - 4 and tam > 8.5:
-            tam -= .5
-            self.set_font('Poppins', '', tam)
-        self.set_text_color(*GRIS)
-        y = self.texto_en(MARGEN, y, CONTENIDO, tam * .63, tour.descripcion, 'J') + 8
+        # De abajo hacia arriba: dirección web, etiquetas, título y subtítulo
+        self.set_font('Poppins', '', 9)
+        self.set_text_color(*BLANCO)
+        self.set_char_spacing(2)
+        self.set_xy(MARGEN, ALTO - 18)
+        self.cell(CONTENIDO, 6, empresa.SITIO.upper())
         self.set_char_spacing(0)
 
-        # Datos con íconos, en dos filas de tres
-        celdas = []
+        y_etiquetas = ALTO - 42
+        x = MARGEN
         if tour.duracion:
-            celdas.append(('reloj', 'Duración', tour.duracion))
-        if tour.hora_salida:
-            celdas.append(('salida', 'Salida', tour.hora_salida))
-        if tour.hora_regreso:
-            celdas.append(('regreso', 'Regreso', tour.hora_regreso))
-        if tour.inicio_registro:
-            celdas.append(('personas', 'Registro', tour.inicio_registro))
-        celdas.append(('fechas', 'Fecha' if len(self.fechas) == 1 else 'Fechas', ''))
+            x += self.pastilla(x, y_etiquetas, tour.duracion, BLANCO, BLANCO, opacidad=.22) + 3
+        if self.fechas:
+            fecha = _fecha(self.fechas[0]).capitalize()
+            if len(self.fechas) > 1:
+                fecha += f' y {len(self.fechas) - 1} fecha{"s" if len(self.fechas) > 2 else ""} más'
+        else:
+            fecha = 'Próximas fechas muy pronto'
+        x += self.pastilla(x, y_etiquetas, fecha, BLANCO, BLANCO, opacidad=.22) + 3
+        self.pastilla(x, y_etiquetas, f'Desde {_dinero(tour.costo)} por persona', ROSA, BLANCO,
+                      fuente=('Poppins', 'B', 10.5))
 
-        ancho = CONTENIDO / 3
-        alto_fila = 44
-        if y + alto_fila * 2 > LIMITE:  # descripción muy larga: los datos van en otra página
-            self.add_page()
-            y = self.franja() + 12
-        for i, (icono, etiqueta, valor) in enumerate(celdas):
-            cx = MARGEN + ancho * (i % 3) + ancho / 2
-            fila_y = y + alto_fila * (i // 3)
-            if icono == 'fechas':
-                self.set_font('PoppinsSemi', '', 12)
-                self.set_text_color(*VERDE)
-                self.set_xy(cx - ancho / 2, fila_y + 2)
-                self.cell(ancho, 7, f'{etiqueta.upper()}:', align='C')
-                self.set_font('PoppinsSemi', '', 12)
-                self.set_text_color(*ROJO_OSCURO)
-                textos = [_fecha(f).upper() for f in self.fechas[:4]] or ['PRÓXIMAMENTE']
-                for n, texto in enumerate(textos):
-                    self.set_xy(cx - ancho / 2, fila_y + 10 + n * 6.5)
-                    self.cell(ancho, 6.5, f'•  {texto}', align='C')
-                continue
-            cy = fila_y + 9
-            if icono == 'reloj':
-                self.icono_reloj(cx, cy)
-            elif icono == 'salida':
-                self.icono_flecha(cx, cy, AZUL, hacia_izquierda=True)
-            elif icono == 'regreso':
-                self.icono_flecha(cx, cy, AMARILLO, hacia_izquierda=False)
-            else:
-                self.icono_personas(cx, cy)
-            self.set_font('Poppins', '', 12)
-            self.set_text_color(*VERDE)
-            self.set_xy(cx - ancho / 2, fila_y + 21)
-            self.cell(ancho, 6, etiqueta.upper(), align='C')
-            self.set_text_color(*NARANJA)
-            self.set_xy(cx - ancho / 2 + 2, fila_y + 27.5)
-            self.multi_cell(ancho - 4, 6, valor.upper(), align='C')
-
-    def itinerario(self):
-        """Fotos escalonadas con la actividad como etiqueta, como en el folleto."""
-        dias = list(self.tour.itinerario.all())
-        fotos = list(self.fotos)
-        if not dias and not fotos:
-            return
-        if not fotos:
-            return self.itinerario_texto(dias)
-
-        # Reparte las fotos entre las actividades, en orden
-        bloques = []  # (número de día, [(etiqueta, foto)], [actividades sin foto])
-        for dia in dias or [None]:
-            actividades = renglones(dia.actividades) if dia else []
-            con_foto = []
-            sin_foto = []
-            for actividad in actividades:
-                if fotos:
-                    con_foto.append((actividad, fotos.pop(0)))
-                else:
-                    sin_foto.append(actividad)
-            bloques.append([dia.dia if dia else None, con_foto, sin_foto])
-        bloques[-1][1].extend((foto.texto, foto) for foto in fotos)  # fotos de sobra: con su propio texto
-
-        ancho_foto, alto_foto, separacion, y0 = ANCHO * .67, 68, 4, 52
-        for numero, con_foto, sin_foto in bloques:
-            for inicio in range(0, max(len(con_foto), 1), 3):
-                self.encabezado_itinerario(numero)
-                grupo = con_foto[inicio:inicio + 3]
-                for n, (etiqueta, imagen) in enumerate(grupo):
-                    x = 0 if n % 2 == 0 else ANCHO - ancho_foto
-                    y = y0 + n * (alto_foto + separacion)
-                    foto = _foto(imagen.imagen, ancho_foto, alto_foto)
-                    if foto:
-                        self.image(foto, x=x, y=y, w=ancho_foto, h=alto_foto)
-                    else:
-                        self.set_fill_color(235, 235, 235)
-                        self.rect(x, y, ancho_foto, alto_foto, 'F')
-                    if etiqueta:
-                        self.etiqueta_foto(etiqueta, x, y, ancho_foto, alto_foto, a_la_derecha=n % 2 == 1)
-                y = y0 + len(grupo) * (alto_foto + separacion)
-            if sin_foto:
-                self.actividades_en_lista(sin_foto, y if y < LIMITE - 30 else None, numero)
-
-    def encabezado_itinerario(self, numero_dia):
-        self.add_page()
-        self.titulo_centrado('Itinerario', 16, tam=20)
-        if numero_dia is not None:
-            self.set_fill_color(*ROSA)
-            self.rect(0, 31, 62, 15, 'F')
-            self.set_font('Kaushan', '', 24)
-            self.set_text_color(*BLANCO)
-            self.set_xy(0, 31)
-            self.cell(62, 15, f'Día {numero_dia}', align='C')
-
-    def etiqueta_foto(self, texto, x, y, ancho_foto, alto_foto, a_la_derecha):
-        self.set_font('Poppins', 'B', 14)
-        ancho_max = ancho_foto * .55
-        n_lineas = self.lineas(ancho_max, 7, texto.upper())
-        ancho = min(max(self.get_string_width(l) for l in
-                        self.multi_cell(ancho_max, 7, texto.upper(), dry_run=True, output=MethodReturnValue.LINES)),
-                    ancho_max) + 6
-        alto = n_lineas * 7 + 4
-        ey = y + alto_foto * .55 - alto / 2
-        ex = x + ancho_foto - ancho if a_la_derecha else x
-        with self.local_context(fill_opacity=0.55):
-            self.set_fill_color(0, 0, 0)
-            self.rect(ex, ey, ancho, alto, 'F')
+        tam = 40
+        self.set_font('Poppins', 'B', tam)
+        while self.lineas(CONTENIDO, tam * .44, tour.titulo) > 3 and tam > 24:
+            tam -= 2
+            self.set_font('Poppins', 'B', tam)
+        alto_linea = tam * .44
+        alto_titulo = self.lineas(CONTENIDO, alto_linea, tour.titulo) * alto_linea
+        y_titulo = y_etiquetas - 7 - alto_titulo
         self.set_text_color(*BLANCO)
-        self.texto_en(ex + 3, ey + 2, ancho - 6, 7, texto.upper(), 'R' if a_la_derecha else 'L')
+        self.texto_en(MARGEN, y_titulo, CONTENIDO, alto_linea, tour.titulo)
 
-    def actividades_en_lista(self, actividades, y, numero_dia):
-        if y is None:
-            self.encabezado_itinerario(numero_dia)
-            y = 54
-        for actividad in actividades:
-            self.set_font('Poppins', '', 11.5)
-            alto = self.lineas(CONTENIDO - 8, 6, actividad) * 6 + 2
-            if y + alto > LIMITE:
-                self.encabezado_itinerario(numero_dia)
-                y = 54
-            self.set_fill_color(*ROSA)
-            self.ellipse(MARGEN, y + 2, 2.4, 2.4, 'F')
-            self.set_text_color(*TINTA)
-            y = self.texto_en(MARGEN + 7, y, CONTENIDO - 8, 6, actividad) + 2
+        subtitulo = tour.subtitulo_tarjeta or tour.titulo_descripcion
+        if subtitulo:
+            self.set_font('PoppinsSemi', '', 11)
+            self.set_char_spacing(1.5)
+            self.set_text_color(255, 214, 236)
+            self.set_xy(MARGEN, y_titulo - 9)
+            self.cell(CONTENIDO, 7, subtitulo.upper())
+            self.set_char_spacing(0)
 
-    def itinerario_texto(self, dias):
-        for dia in dias:
-            self.encabezado_itinerario(dia.dia)
-            y = 54
-            if dia.titulo:
-                self.set_font('PoppinsSemi', '', 14)
+    # ── 2. Tu viaje de un vistazo ───────────────────────────────────────────
+    def vistazo(self):
+        tour = self.tour
+        y = self.nueva_pagina('Tu viaje de un vistazo', ceja='Conoce')
+        if self.fechas:
+            fechas = ', '.join(_fecha(f) for f in self.fechas[:6]) + (' y más' if len(self.fechas) > 6 else '')
+        else:
+            fechas = 'Próximamente'
+        celdas = [
+            ('reloj', 'Duración', tour.duracion),
+            ('calendario', 'Fecha de salida' if len(self.fechas) == 1 else 'Fechas de salida', fechas),
+            ('registro', 'Registro', tour.inicio_registro),
+            ('salida', 'Salida', tour.hora_salida),
+            ('regreso', 'Regreso', tour.hora_regreso),
+            ('bus', 'Transporte', tour.tipo_transporte),
+            ('hotel', 'Hotel', tour.hotel),
+            ('ruta', 'Tiempo de traslado', tour.tiempo_traslado),
+            ('dinero', 'Anticipo', f'{_dinero(tour.anticipo)} por persona' if tour.anticipo else ''),
+        ]
+        celdas = [c for c in celdas if c[2]]
+
+        ancho = (CONTENIDO - 6) / 2
+        ancho_valor = ancho - 25
+        for i in range(0, len(celdas), 2):
+            fila = celdas[i:i + 2]
+            self.set_font('PoppinsSemi', '', 10.5)
+            alto = max(max(self.lineas(ancho_valor, 5, c[2]) for c in fila) * 5 + 13, 21)
+            for n, (icono, etiqueta, valor) in enumerate(fila):
+                x = MARGEN + n * (ancho + 6)
+                self.tarjeta(x, y, ancho, alto)
+                self.icono(icono, x + 11, y + alto / 2)
+                self.set_font('Poppins', '', 7.5)
+                self.set_char_spacing(.5)
+                self.set_text_color(*GRIS)
+                self.set_xy(x + 21, y + 4)
+                self.cell(ancho_valor, 5, etiqueta.upper())
+                self.set_char_spacing(0)
+                self.set_font('PoppinsSemi', '', 10.5)
                 self.set_text_color(*TINTA)
-                y = self.texto_en(MARGEN, y, CONTENIDO, 7, capfirst(dia.titulo)) + 3
-            self.actividades_en_lista(renglones(dia.actividades), y, dia.dia)
+                self.texto_en(x + 21, y + 9, ancho_valor, 5, valor)
+            y += alto + 4
+        y += 4
+        self.descripcion(y)
 
+    def descripcion(self, y):
+        """Recuadro crema con la descripción; si no cabe, va en su propia página."""
+        tour = self.tour
+        titulo = tour.titulo_descripcion or 'Sobre este viaje'
+        ancho = CONTENIDO - 16
+
+        def alto_con(tam):
+            self.set_font('PoppinsSemi', '', 13)
+            alto = self.lineas(ancho, 6.5, titulo) * 6.5 + 4
+            self.set_font('Poppins', '', tam)
+            return alto + self.lineas(ancho, tam * .53, tour.descripcion) * tam * .53 + 14
+
+        tam = 10.5
+        while alto_con(tam) > LIMITE - y and tam > 8.5:
+            tam -= .5
+        if alto_con(tam) > LIMITE - y:
+            y = self.nueva_pagina('Sobre este viaje', ceja='Conoce')
+            tam = 10.5
+            while alto_con(tam) > LIMITE - y and tam > 7:
+                tam -= .5
+        alto = min(alto_con(tam), LIMITE - y)
+        self.tarjeta(MARGEN, y, CONTENIDO, alto, fondo=CREMA, borde=None, radio=5)
+        self.set_fill_color(*ROSA)
+        self.rect(MARGEN, y + 6, 1.6, 12, 'F')
+        self.set_font('PoppinsSemi', '', 13)
+        self.set_text_color(*ROSA_OSCURO)
+        fin = self.texto_en(MARGEN + 8, y + 6, ancho, 6.5, titulo) + 4
+        self.set_font('Poppins', '', tam)
+        self.set_text_color(*GRIS)
+        self.texto_en(MARGEN + 8, fin, ancho, tam * .53, tour.descripcion, 'J')
+
+    # ── 3. Itinerario en línea de tiempo ────────────────────────────────────
+    def itinerario(self):
+        fotos = list(self.fotos)
+        if not self.dias and not fotos:
+            return
+        y = self.nueva_pagina('Itinerario', ceja='Disfruta')
+        x_linea = MARGEN + 4
+        x_texto = MARGEN + 13
+        hay_fotos = bool(fotos)
+        ancho_foto = CONTENIDO * .4
+        alto_foto = ancho_foto * .68
+        ancho_texto = (CONTENIDO * .56 - 13) if hay_fotos else CONTENIDO - 13
+
+        for n, dia in enumerate(self.dias):
+            foto = fotos.pop(0) if fotos else None
+            encabezado = f"Día {dia['dia']}" + (f" ({dia['semana']})" if dia['semana'] else '')
+            self.set_font('Poppins', 'B', 11)
+            alto_texto = 7 + (self.lineas(ancho_texto, 5.4, dia['titulo']) * 5.4 + 1 if dia['titulo'] else 0)
+            self.set_font('Poppins', '', 10)
+            alto_texto += sum(self.lineas(ancho_texto - 5, 5, a) * 5 + 1.6 for a in dia['actividades'])
+            alto = max(alto_texto, alto_foto + 2 if foto else 0) + 9
+            if y + min(alto, 40) > LIMITE:
+                y = self.nueva_pagina('Itinerario', ceja='Disfruta')
+            inicio = y
+
+            # Punto de la línea de tiempo y encabezado del día
+            self.set_fill_color(*ROSA_CLARO)
+            self.ellipse(x_linea - 3.4, y, 6.8, 6.8, 'F')
+            self.set_fill_color(*ROSA)
+            self.ellipse(x_linea - 1.9, y + 1.5, 3.8, 3.8, 'F')
+            self.set_font('Poppins', 'B', 13)
+            self.set_text_color(*TINTA)
+            self.set_xy(x_texto, y)
+            self.cell(ancho_texto, 7, encabezado)
+            y += 7.5
+            if dia['titulo']:
+                self.set_font('PoppinsSemi', '', 11)
+                self.set_text_color(*ROSA_OSCURO)
+                y = self.texto_en(x_texto, y, ancho_texto, 5.4, dia['titulo']) + 1
+
+            if foto:
+                self.foto_con_texto(foto, MARGEN + CONTENIDO - ancho_foto, inicio, ancho_foto, alto_foto)
+
+            for actividad in dia['actividades']:
+                self.set_font('Poppins', '', 10)
+                alto_act = self.lineas(ancho_texto - 5, 5, actividad) * 5
+                if y + alto_act > LIMITE:  # día muy largo: sigue en otra página
+                    self.linea_tiempo(x_linea, inicio, LIMITE)
+                    y = inicio = self.nueva_pagina('Itinerario', ceja='Disfruta')
+                self.set_fill_color(*ROSA)
+                self.ellipse(x_texto, y + 2, 1.6, 1.6, 'F')
+                self.set_text_color(*TINTA)
+                y = self.texto_en(x_texto + 5, y, ancho_texto - 5, 5, actividad) + 1.6
+
+            if foto and y < inicio + alto_foto + 2:
+                y = inicio + alto_foto + 2
+            if n < len(self.dias) - 1:
+                self.linea_tiempo(x_linea, inicio, y + 9)
+            y += 9
+
+        if fotos:
+            y = self.galeria(fotos, y)
+        if self.dias and y + 8 <= LIMITE:
+            self.nota(y, 'Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.')
+
+    def linea_tiempo(self, x, desde, hasta):
+        self.set_draw_color(*BORDE)
+        self.set_line_width(.8)
+        self.line(x, desde + 7.5, x, hasta)
+
+    def foto_con_texto(self, foto, x, y, ancho, alto):
+        imagen = _foto(foto.imagen, ancho, alto)
+        if imagen:
+            self.image(imagen, x=x, y=y, w=ancho, h=alto)
+        else:
+            self.set_fill_color(*BORDE)
+            self.rect(x, y, ancho, alto, 'F')
+        if foto.texto:
+            with self.local_context(fill_opacity=.6):
+                self.set_fill_color(*TINTA)
+                self.rect(x, y + alto - 9, ancho, 9, 'F')
+            self.ajustar_fuente('PoppinsSemi', '', 9.5, foto.texto, ancho - 6)
+            self.set_text_color(*BLANCO)
+            self.set_xy(x + 3, y + alto - 9)
+            self.cell(ancho - 6, 9, foto.texto, align='C')
+
+    def galeria(self, fotos, y):
+        """Fotos que sobran del itinerario, en dos columnas con su texto."""
+        ancho = (CONTENIDO - 6) / 2
+        alto = ancho * .66
+        if y + 12 + alto > LIMITE:
+            y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
+        else:
+            self.set_font('Poppins', 'B', 14)
+            self.set_text_color(*TINTA)
+            self.set_xy(MARGEN, y)
+            self.cell(CONTENIDO, 8, 'Momentos del viaje')
+            y += 11
+        for i in range(0, len(fotos), 2):
+            if y + alto > LIMITE:
+                y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
+            for n, foto in enumerate(fotos[i:i + 2]):
+                self.foto_con_texto(foto, MARGEN + n * (ancho + 6), y, ancho, alto)
+            y += alto + 6
+        return y
+
+    # ── 4. Qué incluye y puntos de salida ───────────────────────────────────
     def incluye(self):
         tour = self.tour
         incluye = renglones(tour.incluye)
         no_incluye = renglones(tour.no_incluye)
-        puntos = tour.puntos_salida
-        self.add_page()
-        y = self.franja() + 10
-        self.titulo_centrado('Tu viaje incluye', y, tam=19, logo=False)
-        y += 15
+        y = self.nueva_pagina('¿Qué incluye tu viaje?', ceja='Todo listo')
+        ancho = (CONTENIDO - 8) / 2
 
-        x_items = MARGEN + 16
-        for item in incluye:
-            self.set_font('Poppins', '', 13)
-            alto = self.lineas(CONTENIDO - 30, 6.5, item.upper()) * 6.5
+        def alto_lista(items, ancho_texto):
+            self.set_font('Poppins', '', 10.5)
+            return 16 + sum(self.lineas(ancho_texto, 5.4, i) * 5.4 + 2.4 for i in items)
+
+        alto_inc = alto_lista(incluye, ancho - 18)
+        alto_no = alto_lista(no_incluye, ancho - 18) if no_incluye else 0
+        if no_incluye and max(alto_inc, alto_no) <= LIMITE - y - 30:
+            alto = max(alto_inc, alto_no)
+            self.lista_en_tarjeta(incluye, MARGEN, y, ancho, alto, incluido=True)
+            self.lista_en_tarjeta(no_incluye, MARGEN + ancho + 8, y, ancho, alto, incluido=False)
+            y += alto + 10
+        else:
+            y = self.lista_corrida(incluye, y, incluido=True)
+            if no_incluye:
+                y = self.lista_corrida(no_incluye, y + 4, incluido=False)
+            y += 6
+        self.puntos_salida(y)
+
+    def lista_en_tarjeta(self, items, x, y, ancho, alto, incluido):
+        self.tarjeta(x, y, ancho, alto, fondo=VERDE_CLARO if incluido else ROJO_CLARO, borde=None, radio=5)
+        self.set_font('Poppins', 'B', 12)
+        self.set_text_color(*(VERDE if incluido else ROJO))
+        self.set_xy(x + 8, y + 5)
+        self.cell(ancho - 16, 7, 'Incluye' if incluido else 'No incluye')
+        fila = y + 15
+        for item in items:
+            if incluido:
+                self.palomita(x + 8, fila + 1)
+            else:
+                self.tache(x + 8.3, fila + 1.2)
+            self.set_font('Poppins', '', 10.5)
+            self.set_text_color(*TINTA)
+            fila = self.texto_en(x + 15, fila, ancho - 18, 5.4, item) + 2.4
+
+    def lista_corrida(self, items, y, incluido):
+        """Lista a todo lo ancho que puede seguir en otra página (cuando es muy larga)."""
+        titulo = 'Incluye' if incluido else 'No incluye'
+        self.set_font('Poppins', 'B', 13)
+        self.set_text_color(*(VERDE if incluido else ROJO))
+        if y + 20 > LIMITE:
+            y = self.nueva_pagina('¿Qué incluye tu viaje?', ceja='Todo listo')
+        self.set_xy(MARGEN, y)
+        self.cell(CONTENIDO, 8, titulo)
+        y += 10
+        for item in items:
+            self.set_font('Poppins', '', 10.5)
+            alto = self.lineas(CONTENIDO - 10, 5.4, item) * 5.4
             if y + alto > LIMITE:
-                self.add_page()
-                y = self.franja() + 12
-            self.set_fill_color(*NARANJA)
-            self.ellipse(x_items, y + 1.2, 4.2, 4.2, 'F')
-            self.set_text_color(*NARANJA)
-            y = self.texto_en(x_items + 10, y, CONTENIDO - 30, 6.5, item.upper()) + 3.2
+                y = self.nueva_pagina('¿Qué incluye tu viaje?', ceja='Todo listo')
+            if incluido:
+                self.palomita(MARGEN, y + 1)
+            else:
+                self.tache(MARGEN + .3, y + 1.2)
+            self.set_font('Poppins', '', 10.5)
+            self.set_text_color(*TINTA)
+            y = self.texto_en(MARGEN + 8, y, CONTENIDO - 10, 5.4, item) + 2.4
+        return y
 
-        if no_incluye:
-            y += 4
-            self.titulo_centrado('No incluye', y, tam=15, color=ROSA, logo=False)
+    def puntos_salida(self, y):
+        tour = self.tour
+        puntos = tour.puntos_salida
+        horarios = [(e, v) for e, v in (('Registro', tour.inicio_registro), ('Salida', tour.hora_salida),
+                                        ('Regreso', tour.hora_regreso)) if v]
+        if not puntos and not horarios:
+            return
+        if y + 40 > LIMITE:
+            y = self.nueva_pagina('Puntos de salida', ceja='Nos vemos en')
+        else:
+            self.icono('ruta', MARGEN + 5, y + 4, r=5)
+            self.set_font('Poppins', 'B', 14)
+            self.set_text_color(*TINTA)
+            self.set_xy(MARGEN + 13, y)
+            self.cell(CONTENIDO - 13, 8, 'Puntos de salida')
             y += 12
-            for item in no_incluye:
-                self.set_font('Poppins', '', 11.5)
-                if y + self.lineas(CONTENIDO - 50, 6, f'* {item.upper()}') * 6 > LIMITE:
-                    self.add_page()
-                    y = self.franja() + 12
-                self.set_text_color(*TINTA)
-                y = self.texto_en(MARGEN + 34, y, CONTENIDO - 50, 6, f'* {item.upper()}') + 1
-
-        # Separador con circulitos en las puntas; el bloque de horarios y puntos va al pie de la página
-        alto_bloque = 14 + max(len(puntos) * 13, 26)
-        if y + 6 + alto_bloque > LIMITE:
-            self.add_page()
-            y = 24
-        y = max(y + 6, LIMITE - alto_bloque)
-        self.set_draw_color(*GRIS_CLARO)
-        self.set_line_width(.5)
-        self.line(ANCHO / 2 - 40, y, ANCHO / 2 + 40, y)
-        self.set_fill_color(*BLANCO)
-        for x in (ANCHO / 2 - 40, ANCHO / 2 + 40):
-            self.ellipse(x - 1.8, y - 1.8, 3.6, 3.6, 'DF')
-        y += 9
-
-        # Horarios (izquierda) y puntos de reunión con su hora (derecha)
-        self.icono_autobus(MARGEN, y + 2)
-        fila = y + 3
-        for etiqueta, valor in (('Registro', tour.inicio_registro), ('Salida', tour.hora_salida)):
-            if not valor:
-                continue
-            self.set_xy(MARGEN + 22, fila)
-            self.set_font('Poppins', 'B', 12)
+        x = MARGEN
+        for etiqueta, valor in horarios:
+            x += self.pastilla(x, y, f'{etiqueta} {valor}', ROSA_CLARO, ROSA_OSCURO, fuente=('PoppinsSemi', '', 9),
+                               alto=7.5) + 3
+        if horarios:
+            y += 12
+        for n, punto in enumerate(puntos, start=1):
+            self.set_font('Poppins', '', 10.5)
+            ancho_lugar = CONTENIDO - 12 - (32 if punto['hora'] else 0)
+            alto = max(self.lineas(ancho_lugar, 5.4, punto['lugar']) * 5.4, 7) + 4
+            if y + alto > LIMITE:
+                y = self.nueva_pagina('Puntos de salida', ceja='Nos vemos en')
+            self.set_fill_color(*ROSA)
+            self.ellipse(MARGEN, y, 7, 7, 'F')
+            self.set_font('Poppins', 'B', 8.5)
+            self.set_text_color(*BLANCO)
+            self.set_xy(MARGEN, y)
+            self.cell(7, 7, str(n), align='C')
+            self.set_font('Poppins', '', 10.5)
             self.set_text_color(*TINTA)
-            self.cell(self.get_string_width(f'{etiqueta.upper()}: ') + 1, 7, f'{etiqueta.upper()}: ')
-            self.set_font('Poppins', '', 12)
-            self.cell(40, 7, valor)
-            fila += 10
+            self.texto_en(MARGEN + 11, y + .8, ancho_lugar, 5.4, punto['lugar'])
+            if punto['hora']:
+                self.set_font('PoppinsSemi', '', 9.5)
+                ancho_hora = self.get_string_width(punto['hora']) + 8
+                self.pastilla(ANCHO - MARGEN - ancho_hora, y, punto['hora'], ROSA_CLARO, ROSA_OSCURO,
+                              fuente=('PoppinsSemi', '', 9.5), alto=7)
+            y += alto
+            self.set_draw_color(*BORDE)
+            self.set_line_width(.3)
+            self.line(MARGEN + 11, y - 2, ANCHO - MARGEN, y - 2)
 
-        if puntos:
-            x = MARGEN + CONTENIDO * .5
-            self.icono_mapa(x, y + 6)
-            self.set_font('Poppins', 'B', 12.5)
-            self.set_text_color(*TINTA)
-            self.set_xy(x + 22, y - 1)
-            self.cell(70, 8, 'PUNTOS DE REUNIÓN')
-            fila = y + 9
-            for n, punto in enumerate(puntos, start=1):
-                texto = f"{n}- {punto['lugar']}"
-                self.set_font('Poppins', '', 11)
-                self.set_text_color(*TINTA)
-                fin = self.texto_en(x + 22, fila, CONTENIDO * .5 - 22, 5.6, texto)
-                if punto['hora']:
-                    self.set_font('PoppinsSemi', '', 10.5)
-                    self.set_text_color(*ROSA)
-                    fin = self.texto_en(x + 22 + 4.5, fin, 40, 5.4, punto['hora'])
-                fila = fin + 2.5
-
-    def precios_por_habitacion(self, habitaciones, y):
-        """Recuadro magenta con una fila por habitación; devuelve dónde sigue la página."""
-        con_frecuente = any(h.costo_frecuente for h in habitaciones)
-        fila = 10
-        alto = 23 + len(habitaciones) * fila
-        self.set_fill_color(*MAGENTA)
-        self.rect(MARGEN, y, CONTENIDO, alto, 'F', round_corners=True, corner_radius=7)
-        self.set_text_color(*BLANCO)
-        self.set_font('PoppinsSemi', '', 14)
-        self.set_xy(MARGEN, y + 4)
-        self.cell(CONTENIDO, 8, 'PRECIO POR PERSONA', align='C')
-        ancho_nombre = CONTENIDO * (.44 if con_frecuente else .58)
-        columnas = 2 if con_frecuente else 1
-        ancho_monto = (CONTENIDO - 16 - ancho_nombre) / columnas
-        x_montos = MARGEN + 8 + ancho_nombre
-        self.set_font('Poppins', '', 10)
-        for i, titulo in enumerate(['Normal', 'Viajero frecuente'][:columnas]):
-            self.set_xy(x_montos + i * ancho_monto, y + 13)
-            self.cell(ancho_monto, 6, titulo, align='C')
-        fila_y = y + 20
-        for h in habitaciones:
-            self.set_font('PoppinsSemi', '', 13)
-            self.set_xy(MARGEN + 10, fila_y)
-            self.cell(ancho_nombre - 2, fila, f'Habitación {h.nombre}  ({h.personas} pers.)')
-            self.set_font('Poppins', 'B', 17)
-            montos = [h.costo, h.costo_frecuente][:columnas]
-            for i, monto in enumerate(montos):
-                self.set_xy(x_montos + i * ancho_monto, fila_y)
-                self.cell(ancho_monto, fila, _dinero(monto) if monto else '-', align='C')
-            fila_y += fila
-        return y + alto + 8
-
+    # ── 5. Precios, anticipo, meses y cuentas ───────────────────────────────
     def precios(self):
         tour = self.tour
-        self.add_page()
-        self.titulo_centrado('Precio y formas de pago', 18, tam=19)
+        y = self.nueva_pagina('Precios', ceja='Por persona')
+        y = self.tarjetas_habitacion(y) if self.habitaciones else self.precio_general(y)
+        con_frecuente = tour.costo_frecuente or any(h.costo_frecuente for h in self.habitaciones)
+        if con_frecuente:
+            y = self.nota(y - 2, 'Precio de viajero frecuente: lo obtienes después de tu primer viaje con '
+                                 'nosotros y se mantiene si vuelves a viajar antes de un año.') + 5
+        y = self.anticipo(y)
+        y = self.meses(y)
+        self.cuentas(y)
 
-        # Recuadro magenta con los precios (por habitación, si el tour los tiene)
-        habitaciones = list(tour.precios_habitacion.all())
-        if habitaciones:
-            y = self.precios_por_habitacion(habitaciones, 34)
-        else:
-            y, alto = 34, 38
-            self.set_fill_color(*MAGENTA)
-            self.rect(MARGEN, y, CONTENIDO, alto, 'F', round_corners=True, corner_radius=7)
+    def precio_general(self, y):
+        tour = self.tour
+        alto = 34
+        self.tarjeta(MARGEN, y, CONTENIDO, alto, fondo=ROSA, borde=None, radio=6)
+        columnas = [('Precio normal', tour.costo)]
+        if tour.costo_frecuente:
+            columnas.append(('Viajero frecuente', tour.costo_frecuente))
+        ancho = CONTENIDO / len(columnas)
+        for i, (etiqueta, monto) in enumerate(columnas):
+            x = MARGEN + i * ancho
+            self.set_font('Poppins', '', 10)
+            self.set_text_color(255, 214, 236)
+            self.set_xy(x, y + 6)
+            self.cell(ancho, 6, etiqueta.upper(), align='C')
+            self.set_font('Poppins', 'B', 28)
             self.set_text_color(*BLANCO)
-            self.set_font('PoppinsSemi', '', 14)
-            self.set_xy(MARGEN, y + 4)
-            self.cell(CONTENIDO, 8, 'PRECIO POR PERSONA', align='C')
-            precios = [('Normal', tour.costo)]
-            if tour.costo_frecuente:
-                precios.append(('Viajero\nFrecuente', tour.costo_frecuente))
-            ancho = CONTENIDO / len(precios)
-            for i, (etiqueta, monto) in enumerate(precios):
-                x = MARGEN + i * ancho
-                self.set_font('PoppinsSemi', '', 15)
-                n = etiqueta.count('\n') + 1
-                self.texto_en(x + 6, y + 23 - n * 3.4, ancho * .42, 6.8, etiqueta, 'C')
-                self.set_font('Poppins', 'B', 30)
-                self.set_xy(x + ancho * .42, y + 16)
-                self.cell(ancho * .55, 14, _dinero(monto), align='C')
-            y += alto + 8
-
-        # Anticipo en recuadro de borde negro
-        if tour.anticipo:
-            texto = (f'Reserva tu lugar con {_dinero(tour.anticipo)} por persona '
-                     'y liquida hasta una semana antes del viaje').upper()
-        else:
-            texto = 'Reserva tu lugar con tu anticipo y liquida hasta una semana antes del viaje'.upper()
-        self.set_font('Poppins', 'B', 13)
-        self.set_char_spacing(.6)
-        alto = self.lineas(CONTENIDO - 20, 6.5, texto) * 6.5 + 8
-        self.set_draw_color(0, 0, 0)
-        self.set_line_width(1.4)
-        self.rect(MARGEN, y, CONTENIDO, alto)
-        self.set_text_color(0, 0, 0)
-        self.texto_en(MARGEN + 10, y + 4, CONTENIDO - 20, 6.5, texto, 'C')
-        self.set_char_spacing(0)
-        y += alto + 8
-
-        # Cuentas: logo con sombra, flecha y datos en el color del banco
-        x_logo, lado, x_texto = 56, 24, 100
-        for cuenta in empresa.CUENTAS:
-            lineas_cuenta = [(_etiqueta_pdf(d['etiqueta']), d['valor']) for d in cuenta['datos']]
-            if 'OXXO' in cuenta['banco']:
-                lineas_cuenta.append(('Nombre', empresa.TITULAR_CUENTAS))
-                lineas_cuenta.append(('Banco', 'BBVA'))
-            else:
-                lineas_cuenta.append(('Nombre', empresa.TITULAR_CUENTAS))
-            alto = max(lado, len(lineas_cuenta) * 7) + 6
-            if y + alto > LIMITE:  # muchas habitaciones: las cuentas siguen en otra hoja
-                self.add_page()
-                y = self.franja() + 6
-            self.set_fill_color(200, 200, 200)
-            self.rect(x_logo + 1.2, y + 1.2, lado, lado, 'F')
-            self.set_fill_color(*BLANCO)
-            self.set_draw_color(225, 225, 225)
+            self.set_xy(x, y + 13)
+            self.cell(ancho, 14, _dinero(monto), align='C')
+        if len(columnas) == 2:
+            self.set_draw_color(255, 214, 236)
             self.set_line_width(.3)
-            self.rect(x_logo, y, lado, lado, 'DF')
+            self.line(MARGEN + ancho, y + 8, MARGEN + ancho, y + alto - 8)
+        return y + alto + 8
+
+    def tarjetas_habitacion(self, y):
+        n = len(self.habitaciones)
+        por_fila = 2 if n in (2, 4) else min(3, n)
+        separacion = 5
+        ancho = (CONTENIDO - (por_fila - 1) * separacion) / por_fila
+        con_frecuente = any(h.costo_frecuente for h in self.habitaciones)
+        alto = 50 if con_frecuente else 41
+        for i in range(0, n, por_fila):
+            if y + alto > LIMITE:
+                y = self.nueva_pagina('Precios', ceja='Por persona')
+            for col, h in enumerate(self.habitaciones[i:i + por_fila]):
+                x = MARGEN + col * (ancho + separacion)
+                self.tarjeta(x, y, ancho, alto)
+                # Banda rosa con el nombre (esquinas de abajo cuadradas)
+                self.set_fill_color(*ROSA)
+                self.rect(x, y, ancho, 11, 'F', round_corners=True, corner_radius=4)
+                self.rect(x, y + 6, ancho, 5, 'F')
+                nombre = f'Habitación {h.nombre}'
+                self.ajustar_fuente('PoppinsSemi', '', 10.5, nombre, ancho - 6)
+                self.set_text_color(*BLANCO)
+                self.set_xy(x, y)
+                self.cell(ancho, 11, nombre, align='C')
+                # Una figura por persona y las camas
+                personas = min(h.personas, 8)
+                paso = 4.4
+                x0 = x + ancho / 2 - (personas - 1) * paso / 2
+                for p in range(personas):
+                    self.persona(x0 + p * paso, y + 17, 4.2, ROSA)
+                self.set_font('Poppins', '', 8)
+                self.set_text_color(*GRIS)
+                self.set_xy(x, y + 20.5)
+                self.cell(ancho, 5, f'{h.personas} personas · {h.camas} cama{"s" if h.camas != 1 else ""}', align='C')
+                self.set_font('Poppins', 'B', 19)
+                self.set_text_color(*TINTA)
+                self.set_xy(x, y + 27)
+                self.cell(ancho, 10, _dinero(h.costo), align='C')
+                if h.costo_frecuente:
+                    texto = f'Frecuente {_dinero(h.costo_frecuente)}'
+                    self.set_font('PoppinsSemi', '', 8.5)
+                    ancho_p = self.get_string_width(texto) + 9
+                    self.pastilla(x + (ancho - ancho_p) / 2, y + 39.5, texto, VERDE_CLARO, VERDE,
+                                  fuente=('PoppinsSemi', '', 8.5), alto=7)
+            y += alto + 5
+        return y + 3
+
+    def anticipo(self, y):
+        tour = self.tour
+        if tour.anticipo:
+            titulo = f'Aparta con {_dinero(tour.anticipo)} por persona'
+        else:
+            titulo = 'Aparta tu lugar con un anticipo'
+        if len(self.fechas) == 1:
+            limite = self.fechas[0] - datetime.timedelta(days=7)
+            detalle = f'y liquida a más tardar el {_fecha(limite)}. Al liquidar recibes tu pase de abordar.'
+        else:
+            detalle = 'y liquida a más tardar una semana antes de tu salida. Al liquidar recibes tu pase de abordar.'
+        alto = 21
+        if y + alto > LIMITE:
+            y = self.nueva_pagina('Precios', ceja='Por persona')
+        self.tarjeta(MARGEN, y, CONTENIDO, alto, fondo=ROSA_CLARO, borde=None, radio=5)
+        self.icono('dinero', MARGEN + 11, y + alto / 2, r=6)
+        self.set_fill_color(*BLANCO)
+        self.set_font('Poppins', 'B', 12)
+        self.set_text_color(*ROSA_OSCURO)
+        self.set_xy(MARGEN + 21, y + 3.5)
+        self.cell(CONTENIDO - 26, 7, titulo)
+        self.set_font('Poppins', '', 9)
+        self.set_text_color(*TINTA)
+        self.texto_en(MARGEN + 21, y + 10.5, CONTENIDO - 26, 4.6, detalle)
+        return y + alto + 8
+
+    def meses(self, y):
+        pagos = empresa.pagos_a_meses(self.tour.costo)
+        alto = 25
+        if y + 12 + alto + 8 > LIMITE:
+            y = self.nueva_pagina('Formas de pago', ceja='Facilidades')
+        self.set_font('Poppins', 'B', 13)
+        self.set_text_color(*TINTA)
+        self.set_xy(MARGEN, y)
+        self.cell(CONTENIDO, 7, 'Paga a meses con tarjeta')
+        y += 10
+        separacion = 4
+        ancho = (CONTENIDO - (len(pagos) - 1) * separacion) / len(pagos)
+        for i, pago in enumerate(pagos):
+            x = MARGEN + i * (ancho + separacion)
+            self.tarjeta(x, y, ancho, alto)
+            self.set_font('PoppinsSemi', '', 9)
+            self.set_text_color(*ROSA)
+            self.set_xy(x, y + 3)
+            self.cell(ancho, 5, f'{pago["n"]} meses', align='C')
+            self.set_font('Poppins', 'B', 15)
+            self.set_text_color(*TINTA)
+            self.set_xy(x, y + 8.5)
+            self.cell(ancho, 7, _dinero(pago['cuota']), align='C')
+            self.set_font('Poppins', '', 7.5)
+            self.set_text_color(*GRIS)
+            self.set_xy(x, y + 16)
+            self.cell(ancho, 5, f'al mes · total {_dinero(pago["total"])}', align='C')
+        y += alto + 2
+        return self.nota(y, f'*Con base en el precio de {_dinero(self.tour.costo)}. Ya incluye la comisión bancaria. '
+                            'Aceptamos tarjetas de bancos participantes en Clip y PayPal.') + 6
+
+    def cuentas(self, y):
+        cuentas = empresa.CUENTAS
+        separacion = 4
+        ancho = (CONTENIDO - (len(cuentas) - 1) * separacion) / len(cuentas)
+        alto = 18 + max(len(c['datos']) for c in cuentas) * 9
+        if y + 10 + alto + 8 > LIMITE:
+            y = self.nueva_pagina('Formas de pago', ceja='Facilidades')
+        self.set_font('Poppins', 'B', 13)
+        self.set_text_color(*TINTA)
+        self.set_xy(MARGEN, y)
+        self.cell(CONTENIDO, 7, 'Depósito o transferencia')
+        y += 10
+        for i, cuenta in enumerate(cuentas):
+            x = MARGEN + i * (ancho + separacion)
+            self.tarjeta(x, y, ancho, alto)
+            self.set_fill_color(*cuenta['color'])
+            self.rect(x + 5, y, ancho - 10, 1.4, 'F')
             logo = _imagen_sitio('iconospagos', cuenta['logo'])
             if logo:
                 try:
-                    self.image(logo, x=x_logo + 2, y=y + 2, w=lado - 4, h=lado - 4, keep_aspect_ratio=True)
+                    self.image(logo, x=x + 5, y=y + 4, w=22, h=9, keep_aspect_ratio=True)
                 except Exception:
-                    pass
-            self.set_fill_color(40, 40, 40)
-            mitad = y + lado / 2
-            self.polygon([(x_logo + lado + 8, mitad - 5), (x_logo + lado + 14, mitad), (x_logo + lado + 8, mitad + 5)],
-                         style='F')
-            self.set_font('Poppins', '', 11)
-            self.set_text_color(*cuenta['color'])
-            fila = mitad - len(lineas_cuenta) * 7 / 2
-            for etiqueta, valor in lineas_cuenta:
-                self.set_xy(x_texto, fila)
-                self.cell(ANCHO - x_texto - MARGEN, 7, f'{etiqueta}. {valor}')
-                fila += 7
-            self.set_draw_color(*GRIS_CLARO)
-            self.set_line_width(.35)
-            self.line(x_texto, y + alto - 2, ANCHO - MARGEN - 12, y + alto - 2)
-            y += alto + 2
-
-        # Meses
-        if y > LIMITE - 62:  # con muchas habitaciones, los meses pasan a otra hoja
-            self.add_page()
-            y = self.franja() + 6
-        y += 3
-        self.set_draw_color(*GRIS_CLARO)
-        self.line(MARGEN + 10, y, ANCHO - MARGEN - 10, y)
-        y += 5
-        self.titulo_centrado('Paga a meses', y, tam=15, logo=False)
-        y += 11
-        tarjetas = _imagen_sitio('iconospagos', 'tarjetas.png')
-        if tarjetas:
-            try:
-                self.image(tarjetas, x=(ANCHO - 60) / 2, y=y, w=60, h=9, keep_aspect_ratio=True)
-                y += 12
-            except Exception:
-                pass
-        self.set_font('Poppins', '', 14)
-        self.set_text_color(*NARANJA)
-        for i, pago in enumerate(empresa.pagos_a_meses(tour.costo)):
-            self.set_xy(MARGEN + (i % 2) * CONTENIDO / 2, y + (i // 2) * 9)
-            self.cell(CONTENIDO / 2, 9, f'{pago["n"]} meses  -  {_dinero(pago["cuota"])} cada mes', align='C')
-        y += 20
-        self.set_font('Poppins', '', 9.5)
-        self.set_text_color(*TINTA)
+                    logo = None
+            if not logo:
+                self.set_font('PoppinsSemi', '', 10)
+                self.set_text_color(*cuenta['color'])
+                self.set_xy(x + 5, y + 4)
+                self.cell(ancho - 10, 9, cuenta['banco'])
+            fila = y + 16
+            for dato in cuenta['datos']:
+                self.set_font('Poppins', '', 7)
+                self.set_text_color(*GRIS)
+                self.set_xy(x + 5, fila)
+                self.cell(ancho - 10, 3.6, _etiqueta_cuenta(dato['etiqueta']).upper())
+                self.ajustar_fuente('PoppinsSemi', '', 9.5, dato['valor'], ancho - 10)
+                self.set_text_color(*TINTA)
+                self.set_xy(x + 5, fila + 3.8)
+                self.cell(ancho - 10, 4.6, dato['valor'])
+                fila += 9
+        y += alto + 3
+        self.set_font('Poppins', '', 9)
+        self.set_text_color(*GRIS)
         self.set_xy(MARGEN, y)
-        self.cell(CONTENIDO, 6, f'*Con base en el precio normal de {_dinero(tour.costo)}. '
-                                'Ya incluye la comisión bancaria.', align='C')
+        self.cell(CONTENIDO, 5, f'A nombre de {empresa.TITULAR_CUENTAS}', align='C')
 
-    def viajero_frecuente(self):
-        """Collage de fotos del tour con el círculo de viajero frecuente."""
-        fotos = [self.tour.imagen_principal] + [f.imagen for f in self.fotos]
-        if len(fotos) < 4:
-            return
+    # ── 6. Cierre: ¿Listo para viajar? ──────────────────────────────────────
+    def cierre(self):
+        tour = self.tour
         self.pagina_a_sangre()
-        separacion = 2
-        ancho, alto = (ANCHO - separacion) / 2, (ALTO - separacion) / 2
-        for i, campo in enumerate(fotos[1:5] if len(fotos) > 4 else fotos[:4]):
-            foto = _foto(campo, ancho, alto)
-            x, y = (i % 2) * (ancho + separacion), (i // 2) * (alto + separacion)
-            if foto:
-                self.image(foto, x=x, y=y, w=ancho, h=alto)
-            else:
-                self.set_fill_color(*(MAGENTA, NARANJA, VERDE, AZUL)[i])
-                self.rect(x, y, ancho, alto, 'F')
-        r = 56
-        self.set_fill_color(245, 245, 245)
-        self.ellipse(ANCHO / 2 - r, ALTO / 2 - r, 2 * r, 2 * r, 'F')
-        lineas_sello = [('SÉ VIAJERO', (240, 75, 110)), ('FRECUENTE', (250, 180, 50)),
-                     ('DESPUÉS DE TU', (140, 195, 50)), ('PRIMER', (50, 195, 215)), ('VIAJE', (50, 195, 215))]
-        y = ALTO / 2 - len(lineas_sello) * 11 / 2
-        self.set_font('Poppins', 'B', 21)
-        for texto, color in lineas_sello:
-            self.set_text_color(*color)
-            self.set_xy(ANCHO / 2 - r, y)
-            self.cell(2 * r, 11, texto, align='C')
-            y += 11
-
-    def pasos(self):
-        self.add_page()
-        y = self.franja() + 12
-        self.titulo_centrado('Pasos para reservar', y, tam=19, logo=False)
-        y += 18
-        for n, (titulo, texto) in enumerate(PASOS, start=1):
-            self.set_draw_color(70, 80, 90)
-            self.set_line_width(1)
-            self.set_fill_color(*BLANCO)
-            self.ellipse(MARGEN + 4, y, 18, 18, 'DF')
-            self.set_font('Poppins', 'B', 15)
-            self.set_text_color(70, 80, 90)
-            self.set_xy(MARGEN + 4, y)
-            self.cell(18, 18, str(n), align='C')
-            self.set_font('Poppins', 'B', 13)
-            self.set_text_color(*VERDE)
-            self.set_xy(MARGEN + 32, y)
-            self.cell(CONTENIDO - 32, 7, f'{n}.   {titulo.upper()}')
-            self.set_font('Poppins', '', 11)
-            self.set_text_color(*TINTA)
-            fin = self.texto_en(MARGEN + 34, y + 9, CONTENIDO - 36, 6, texto.upper())
-            y = max(fin, y + 18) + 7
-
-        y = max(y, LIMITE - 26)
-        self.icono_alerta(MARGEN + 4, y)
-        self.set_font('Poppins', 'B', 12.5)
-        self.set_text_color(225, 40, 50)
-        self.set_xy(MARGEN + 32, y + 1)
-        self.cell(CONTENIDO - 32, 7, 'CONSULTA LOS TÉRMINOS Y CONDICIONES EN:')
-        self.set_xy(MARGEN + 32, y + 8)
-        self.cell(CONTENIDO - 32, 7, f'{empresa.SITIO}/terminos.html', link=f'https://{empresa.SITIO}/terminos.html')
-
-    def contacto(self):
-        """'Reserva ahora': foto de fondo con un panel blanco y los datos de contacto."""
-        self.pagina_a_sangre()
-        fondo = self.fotos[-1].imagen if self.fotos else self.tour.imagen_principal
-        foto = _foto(fondo, ANCHO, ALTO)
+        alto_foto = 92
+        fondo = self.fotos[-1].imagen if self.fotos else tour.imagen_principal
+        foto = _foto(fondo, ANCHO, alto_foto)
         if foto:
-            self.image(foto, x=0, y=0, w=ANCHO, h=ALTO)
+            self.image(foto, x=0, y=0, w=ANCHO, h=alto_foto)
         else:
-            self.set_fill_color(*MAGENTA)
-            self.rect(0, 0, ANCHO, ALTO, 'F')
-        x0, y0 = ANCHO * .14, ALTO * .08
-        with self.local_context(fill_opacity=0.84):
-            self.set_fill_color(*BLANCO)
-            self.rect(x0, y0, ANCHO - x0, ALTO - y0, 'F')
+            self.set_fill_color(*ROSA)
+            self.rect(0, 0, ANCHO, alto_foto, 'F')
+        bandas = 10
+        for i in range(bandas):
+            with self.local_context(fill_opacity=min(.8, .08 + i * .07)):
+                self.set_fill_color(*TINTA)
+                self.rect(0, alto_foto * .35 + i * alto_foto * .065, ANCHO, alto_foto * .065, 'F')
+        logo = _imagen_sitio('logoborde.png')
+        if logo:
+            self.image(logo, x=MARGEN, y=10, w=48)
+        self.set_font('Poppins', 'B', 30)
+        self.set_text_color(*BLANCO)
+        self.set_xy(MARGEN, alto_foto - 32)
+        self.cell(CONTENIDO, 14, '¿Listo para viajar?')
+        self.set_font('Poppins', '', 12)
+        self.set_text_color(255, 214, 236)
+        self.set_xy(MARGEN, alto_foto - 18)
+        self.cell(CONTENIDO, 7, f'Aparta tu lugar en {tour.titulo}')
 
-        self.set_font('Kaushan', '', 34)
-        self.set_text_color(*VERDE)
-        self.set_xy(x0 + 12, y0 + 12)
-        self.cell(ANCHO - x0 - 24, 16, 'Reserva Ahora')
+        # Códigos QR: apartar por WhatsApp y ver el tour en línea
+        y = alto_foto + 9
+        mensaje = urllib.parse.quote(f'Hola, quiero apartar en el tour {tour.titulo}')
+        enlace_wa = f'https://wa.me/{empresa.WHATSAPP}?text={mensaje}'
+        tarjetas = [
+            ('Aparta por WhatsApp', 'Escanea el código y mándanos un mensaje.', f'(52) {empresa.TELEFONO}', enlace_wa),
+            ('Ve el tour en línea', 'Fotos, fechas e itinerario siempre actualizados.',
+             self.url_tour.split('://')[-1].rstrip('/'), self.url_tour),
+        ]
+        ancho = (CONTENIDO - 8) / 2
+        alto = 50
+        for i, (titulo, texto, dato, enlace) in enumerate(tarjetas):
+            x = MARGEN + i * (ancho + 8)
+            self.tarjeta(x, y, ancho, alto, radio=5)
+            qr = _qr(enlace)
+            lado_qr = 38
+            if qr:
+                self.image(qr, x=x + 6, y=y + 6, w=lado_qr, h=lado_qr)
+                x_texto = x + 6 + lado_qr + 5
+            else:
+                x_texto = x + 7
+            ancho_texto = x + ancho - 5 - x_texto
+            self.set_font('Poppins', 'B', 11.5)
+            self.set_text_color(*TINTA)
+            fin = self.texto_en(x_texto, y + 9, ancho_texto, 5.6, titulo)
+            self.set_font('Poppins', '', 8.5)
+            self.set_text_color(*GRIS)
+            fin = self.texto_en(x_texto, fin + 1.5, ancho_texto, 4.4, texto)
+            self.ajustar_fuente('PoppinsSemi', '', 8.5, dato, ancho_texto, minimo=6)
+            self.set_text_color(*ROSA)
+            self.set_xy(x_texto, fin + 2)
+            self.cell(ancho_texto, 5, dato)
+            self.link(x, y, ancho, alto, enlace)
+        y += alto + 10
 
+        # Tres pasos para apartar
+        ancho = (CONTENIDO - 12) / 3
+        for i, (titulo, texto) in enumerate(PASOS):
+            x = MARGEN + i * (ancho + 6)
+            self.set_fill_color(*ROSA)
+            self.ellipse(x, y, 9, 9, 'F')
+            self.set_font('Poppins', 'B', 11)
+            self.set_text_color(*BLANCO)
+            self.set_xy(x, y)
+            self.cell(9, 9, str(i + 1), align='C')
+            self.set_font('PoppinsSemi', '', 10.5)
+            self.set_text_color(*TINTA)
+            self.set_xy(x + 12, y + 1.5)
+            self.cell(ancho - 12, 6, titulo)
+            self.set_font('Poppins', '', 8.5)
+            self.set_text_color(*GRIS)
+            self.texto_en(x, y + 12, ancho, 4.4, texto)
+        y += 34
+
+        # Contacto en dos columnas
+        self.set_draw_color(*BORDE)
+        self.set_line_width(.3)
+        self.line(MARGEN, y, ANCHO - MARGEN, y)
+        y += 6
         filas = [
             ('facebook', 'Facebook', f'/{empresa.FACEBOOK}', f'https://www.facebook.com/{empresa.FACEBOOK}'),
             ('instagram', 'Instagram', f'@{empresa.INSTAGRAM}', f'https://www.instagram.com/{empresa.INSTAGRAM}'),
             ('whatsapp', 'WhatsApp', f'(52) {empresa.TELEFONO}', f'https://wa.me/{empresa.WHATSAPP}'),
             ('oficina', 'Oficina', empresa.OFICINA, ''),
         ]
-        y = y0 + 44
-        for icono, etiqueta, valor, enlace in filas:
-            self.icono_contacto(icono, x0 + 24, y)
-            self.set_font('Poppins', 'B', 13)
+        ancho = (CONTENIDO - 8) / 2
+        for i, (icono, etiqueta, valor, enlace) in enumerate(filas):
+            x = MARGEN + (i % 2) * (ancho + 8)
+            fila_y = y + (i // 2) * 17
+            self.icono_contacto(icono, x, fila_y)
+            self.set_font('Poppins', '', 7.5)
+            self.set_text_color(*GRIS)
+            self.set_xy(x + 15, fila_y - .5)
+            self.cell(ancho - 15, 4, etiqueta.upper())
+            self.set_font('PoppinsSemi', '', 9.5)
             self.set_text_color(*TINTA)
-            self.set_xy(x0 + 44, y - 1)
-            self.cell(100, 7, etiqueta)
-            self.set_font('Poppins', '', 15)
-            self.texto_en(x0 + 44, y + 6, ANCHO - x0 - 56, 7, valor)
+            self.texto_en(x + 15, fila_y + 3.8, ancho - 15, 4.6, valor)
             if enlace:
-                self.link(x0 + 20, y - 2, ANCHO - x0 - 30, 18, enlace)
-            self.set_draw_color(110, 110, 110)
-            self.set_line_width(.4)
-            self.line(x0 + 18, y + 28, ANCHO, y + 28)
-            y += 44
-        logo = str(LOGO_PDF)
-        self.image(logo, x=x0 + (ANCHO - x0 - 52) / 2, y=ALTO - 34, w=52)
+                self.link(x, fila_y - 1, ancho, 13, enlace)
+        y += 36
 
-    def icono_contacto(self, tipo, x, y):
-        if tipo == 'facebook':
-            self.set_fill_color(59, 89, 152)
-            self.rect(x, y, 14, 14, 'F', round_corners=True, corner_radius=1.5)
-            self.set_font('Poppins', 'B', 17)
-            self.set_text_color(*BLANCO)
-            self.set_xy(x + 3, y + 1.5)
-            self.cell(10, 12, 'f', align='C')
-        elif tipo == 'instagram':
-            self.set_fill_color(214, 41, 118)
-            self.rect(x, y, 14, 14, 'F', round_corners=True, corner_radius=4)
-            self.set_draw_color(*BLANCO)
-            self.set_line_width(1.1)
-            self.rect(x + 3, y + 3, 8, 8, 'D', round_corners=True, corner_radius=2.4)
-            self.ellipse(x + 5, y + 5, 4, 4, 'D')
-        elif tipo == 'whatsapp':
-            self.set_fill_color(37, 211, 102)
-            self.ellipse(x, y, 14, 14, 'F')
-            self.polygon([(x + 1.5, y + 14.5), (x + 3, y + 9), (x + 6, y + 12.5)], style='F')
-            self.set_draw_color(*BLANCO)
-            self.set_line_width(1.3)
-            self.ellipse(x + 3, y + 3, 8, 8, 'D')
-        else:
-            self.set_fill_color(*ROJO)
-            self.ellipse(x + 2, y, 10, 10, 'F')
-            self.polygon([(x + 2.6, y + 7), (x + 11.4, y + 7), (x + 7, y + 15)], style='F')
-            self.set_fill_color(*BLANCO)
-            self.ellipse(x + 5, y + 3, 4, 4, 'F')
+        self.set_font('Poppins', '', 8.5)
+        self.set_text_color(*GRIS)
+        self.set_xy(MARGEN, y)
+        terminos = f'{empresa.SITIO}/terminos.html'
+        self.cell(CONTENIDO, 5, f'Consulta los términos y condiciones en {terminos}', align='C',
+                  link=f'https://{terminos}')
+        self.set_fill_color(*ROSA)
+        self.rect(0, ALTO - 6, ANCHO, 6, 'F')
 
     def generar(self):
         self.portada()
-        self.descripcion()
+        self.vistazo()
         self.itinerario()
         self.incluye()
         self.precios()
-        self.viajero_frecuente()
-        self.pasos()
-        self.contacto()
+        self.cierre()
         return bytes(self.output())
 
 
-def _etiqueta_pdf(etiqueta):
-    """Etiquetas como en el folleto: 'Transferencias' en lugar de 'CLABE', 'Tarjeta' sin el banco."""
-    return {'CLABE': 'Transferencias'}.get(etiqueta, etiqueta.split(' ')[0])
-
-
-def generar_pdf_tour(tour):
-    return PDFTour(tour).generar()
+def generar_pdf_tour(tour, url_tour=''):
+    return PDFTour(tour, url_tour).generar()
