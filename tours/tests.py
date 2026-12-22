@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import DiaItinerario, FechaSalida, Tour
+from .models import DiaItinerario, FechaSalida, ImagenCarrusel, Tour, separar_punto_salida
 
 HOY = datetime.date.today()
 
@@ -88,3 +88,65 @@ class PaginasInformativasTests(TestCase):
         terminos = html[html.index('id="terminos"'):html.index('<footer')]
         self.assertEqual(terminos.count('<li>'), 56)
         self.assertContains(resp, 'info@enjoyingmexico.org')
+
+
+class PuntosDeSalidaTests(TestCase):
+    def test_separa_lugar_y_hora(self):
+        casos = {
+            'Estadio Azteca - 07:00 AM': ('Estadio Azteca', '07:00 AM'),
+            '6:30 am Glorieta del Ángel': ('Glorieta del Ángel', '6:30 AM'),
+            'Metro Tepalcates | 7.45 p.m.': ('Metro Tepalcates', '7:45 PM'),
+            'Auditorio Nacional a las 19:00 hrs': ('Auditorio Nacional', '19:00 h'),
+            'Metro Chabacano': ('Metro Chabacano', ''),
+            'Av. Insurgentes Sur 1234': ('Av. Insurgentes Sur 1234', ''),
+            '7:00 Ameca': ('Ameca', '7:00'),
+        }
+        for linea, esperado in casos.items():
+            self.assertEqual(separar_punto_salida(linea), esperado, linea)
+
+    def test_detalle_muestra_hora_de_cada_punto(self):
+        tour = crear_tour('Valquirico', [HOY + datetime.timedelta(days=5)],
+                          salidas='Estadio Azteca - 06:30 AM\nMetro Tepalcates 07:15 AM\nSin hora')
+        self.assertEqual(tour.puntos_salida, [
+            {'lugar': 'Estadio Azteca', 'hora': '06:30 AM'},
+            {'lugar': 'Metro Tepalcates', 'hora': '07:15 AM'},
+            {'lugar': 'Sin hora', 'hora': ''},
+        ])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, '07:15 AM')
+        # El filtro de la portada usa solo el lugar, sin la hora
+        resp = self.client.get(reverse('tours:index'))
+        self.assertEqual(resp.context['tours'][0].salidas, ['Estadio Azteca', 'Metro Tepalcates', 'Sin hora'])
+
+
+class PDFYCarruselTests(TestCase):
+    def setUp(self):
+        self.tour = crear_tour('Valquirico Navideño', [HOY + datetime.timedelta(days=5)],
+                               salidas='Estadio Azteca - 06:30 AM\nMetro Tepalcates - 07:15 AM',
+                               costo_frecuente=Decimal('1249'), anticipo=Decimal('700'),
+                               subtitulo_tarjeta='Lavanda, Chipilo y Valquirico')
+        DiaItinerario.objects.create(tour=self.tour, dia=1, titulo='Lavanda y Chipilo',
+                                     actividades='Rancho lavanda\nDegustación de quesos')
+        ImagenCarrusel.objects.create(tour=self.tour, imagen='tours/carrusel/a.jpg', orden=1)
+        ImagenCarrusel.objects.create(tour=self.tour, imagen='tours/carrusel/b.jpg', orden=2)
+
+    def test_genera_el_pdf(self):
+        # Las imágenes de prueba no existen: el PDF se arma igual, sin fotos
+        resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        self.assertGreater(len(resp.content), 5000)
+
+    def test_pdf_de_tour_oculto_no_existe(self):
+        self.tour.activo = False
+        self.tour.save()
+        self.assertEqual(self.client.get(reverse('tours:pdf', args=[self.tour.slug])).status_code, 404)
+
+    def test_carrusel_y_boton_pdf_en_el_detalle(self):
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertEqual(resp.context['fotos'],
+                         ['/media/tours/principal/x.jpg', '/media/tours/carrusel/a.jpg', '/media/tours/carrusel/b.jpg'])
+        self.assertContains(resp, 'carruselPortada')
+        self.assertContains(resp, reverse('tours:pdf', args=[self.tour.slug]))
+        self.assertContains(resp, 'Aparta con <strong>$700.00</strong>')

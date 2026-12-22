@@ -59,7 +59,7 @@ class IndexView(ListView):
                 meses.setdefault(clave, f'{MESES_ES[f.month - 1].capitalize()} {f.year}')
                 if clave not in tour.claves_mes:
                     tour.claves_mes.append(clave)
-            tour.salidas = [l.strip() for l in tour.lugar_salida.splitlines() if l.strip()]
+            tour.salidas = [p['lugar'] for p in tour.puntos_salida]
             for s in tour.salidas:
                 salidas.setdefault(s.lower(), s)
             tour.claves_salida = '|'.join(s.lower() for s in tour.salidas)
@@ -84,7 +84,9 @@ class TourDetailView(DetailView):
         tour = self.object
         ctx['incluye_items'] = [l.strip() for l in tour.incluye.splitlines() if l.strip()]
         ctx['no_incluye_items'] = [l.strip() for l in tour.no_incluye.splitlines() if l.strip()]
-        ctx['lugares_salida'] = [l.strip() for l in tour.lugar_salida.splitlines() if l.strip()]
+        ctx['lugares_salida'] = tour.puntos_salida  # [{'lugar', 'hora'}]
+        # Carrusel de arriba: la portada y luego las fotos del carrusel del tour
+        ctx['fotos'] = [tour.imagen_principal.url] + [img.imagen.url for img in tour.carrusel.all()]
         hoy = datetime.date.today()
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         costo = tour.costo
@@ -95,6 +97,17 @@ class TourDetailView(DetailView):
             {'n': 12, 'cuota': round(costo / 12, 2)},
         ]
         return ctx
+
+
+def tour_pdf(request, slug):
+    """PDF con la información del tour, generado con sus datos (portada, itinerario, precios...)."""
+    from django.http import HttpResponse
+    from .pdf import generar_pdf_tour
+    tour = get_object_or_404(
+        Tour.objects.prefetch_related('fechas', 'carrusel', 'itinerario'), slug=slug, activo=True)
+    respuesta = HttpResponse(generar_pdf_tour(tour), content_type='application/pdf')
+    respuesta['Content-Disposition'] = f'inline; filename="{tour.slug}.pdf"'
+    return respuesta
 
 
 # ── Panel de administración (tours) ─────────────────────────────────────────

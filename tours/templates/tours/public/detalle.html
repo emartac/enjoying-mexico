@@ -7,11 +7,22 @@
 
 {% block extra_head %}
 <style>
-  .em-detalle-hero { position: relative; min-height: 420px; display: flex; align-items: flex-end; color: #fff; overflow: hidden; }
-  .em-detalle-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .em-detalle-hero::before { content: ''; position: absolute; inset: 0; z-index: 1;
-                             background: linear-gradient(to top, rgba(43,34,48,.88) 0%, rgba(43,34,48,.35) 55%, rgba(43,34,48,.05) 100%); }
-  .em-detalle-hero .container { position: relative; z-index: 2; }
+  .em-detalle-hero { position: relative; min-height: min(70vh, 560px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--em-tinta); }
+  .em-hero-carrusel, .em-hero-carrusel .carousel-inner, .em-hero-carrusel .carousel-item { position: absolute; inset: 0; height: 100%; }
+  .em-hero-carrusel .carousel-item img { width: 100%; height: 100%; object-fit: cover; }
+  .em-detalle-hero::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+                            background: linear-gradient(to top, rgba(43,34,48,.88) 0%, rgba(43,34,48,.35) 50%, rgba(43,34,48,0) 75%); }
+  .em-detalle-hero .container { position: relative; z-index: 2; pointer-events: none; }
+  .em-detalle-hero .container a { pointer-events: auto; }
+  .em-hero-carrusel .carousel-control-prev, .em-hero-carrusel .carousel-control-next { z-index: 3; width: 8%; }
+  .em-hero-carrusel .carousel-indicators { z-index: 3; top: 1rem; bottom: auto; justify-content: flex-end; margin: 0 1.5rem 0 auto; }
+  .em-hero-carrusel .carousel-indicators [data-bs-target] { width: 10px; height: 10px; border-radius: 50%; border: 0; }
+
+  .em-puntos li { display: flex; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px dashed var(--em-borde); }
+  .em-puntos li:last-child { border-bottom: 0; }
+  .em-punto-num { width: 26px; height: 26px; border-radius: 50%; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro);
+                  font-weight: 700; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .em-punto-hora { font-weight: 600; color: var(--em-rosa-oscuro); white-space: nowrap; }
   .em-detalle-hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.08; }
   .em-migas a { color: rgba(255,255,255,.8); text-decoration: none; }
   .em-migas a:hover { color: #fff; }
@@ -39,7 +50,6 @@
   .em-dia h3 { font-size: 1.05rem; margin-bottom: .4rem; }
   .em-dia ul { color: var(--em-gris); padding-left: 1.1rem; margin: 0; }
 
-  .em-galeria .carousel-item img { aspect-ratio: 16 / 10; object-fit: cover; width: 100%; border-radius: var(--em-radio); }
 
   .em-reserva { border: 1px solid var(--em-borde); border-radius: 20px; padding: 1.5rem; background: #fff;
                 box-shadow: 0 14px 40px rgba(43,34,48,.08); }
@@ -53,14 +63,37 @@
 
 {% block contenido %}
 <section class="em-detalle-hero">
-  <img src="{{ tour.imagen_principal.url }}" alt="{{ tour.titulo }}">
+  <div id="carruselPortada" class="carousel slide carousel-fade em-hero-carrusel" {% if fotos|length > 1 %}data-bs-ride="carousel" data-bs-interval="5000"{% endif %}>
+    {% if fotos|length > 1 %}
+    <div class="carousel-indicators">
+      {% for url in fotos %}
+      <button type="button" data-bs-target="#carruselPortada" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Foto {{ forloop.counter }}"></button>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="carousel-inner">
+      {% for url in fotos %}
+      <div class="carousel-item{% if forloop.first %} active{% endif %}">
+        <img src="{{ url }}" alt="{{ tour.titulo }}, foto {{ forloop.counter }}"{% if not forloop.first %} loading="lazy"{% endif %}>
+      </div>
+      {% endfor %}
+    </div>
+    {% if fotos|length > 1 %}
+    <button class="carousel-control-prev" type="button" data-bs-target="#carruselPortada" data-bs-slide="prev">
+      <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Foto anterior</span>
+    </button>
+    <button class="carousel-control-next" type="button" data-bs-target="#carruselPortada" data-bs-slide="next">
+      <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Foto siguiente</span>
+    </button>
+    {% endif %}
+  </div>
   <div class="container pb-4 pt-5">
     <nav aria-label="Ruta" class="em-migas small mb-2"><a href="/">Inicio</a> <span class="mx-1">›</span> <a href="/#tours">Tours</a></nav>
     <h1 class="mb-3">{{ tour.titulo }}</h1>
     <div class="d-flex flex-wrap gap-2">
       {% if tour.duracion %}<span class="em-hero-dato"><i class="bi bi-clock"></i>{{ tour.duracion }}</span>{% endif %}
       {% with primera=proximas.0 %}{% if primera %}<span class="em-hero-dato"><i class="bi bi-calendar-event"></i>Próxima salida: {{ primera|date:"j \d\e F" }}</span>{% endif %}{% endwith %}
-      {% if lugares_salida %}<span class="em-hero-dato"><i class="bi bi-geo-alt"></i>{{ lugares_salida.0 }}{% if lugares_salida|length > 1 %} y más{% endif %}</span>{% endif %}
+      {% if lugares_salida %}<span class="em-hero-dato"><i class="bi bi-geo-alt"></i>{{ lugares_salida.0.lugar }}{% if lugares_salida|length > 1 %} y más{% endif %}</span>{% endif %}
     </div>
   </div>
 </section>
@@ -86,36 +119,14 @@
         </div>
         {% if lugares_salida %}
         <h3 class="h6 mt-4 mb-2"><i class="bi bi-geo-alt-fill me-1" style="color: var(--em-rosa);"></i>Puntos de salida</h3>
-        <ul class="em-lista-check">{% for lugar in lugares_salida %}<li>{{ lugar }}</li>{% endfor %}</ul>
+        <ul class="list-unstyled mb-0 em-puntos">
+          {% for punto in lugares_salida %}
+          <li><span class="em-punto-num">{{ forloop.counter }}</span><span class="flex-grow-1">{{ punto.lugar }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
         {% endif %}
       </section>
 
-      {% if tour.carrusel.all %}
-      <section class="em-bloque">
-        <div class="em-ceja">vive</div>
-        <h2>Experiencias</h2>
-        <div id="galeria" class="carousel slide em-galeria" data-bs-ride="carousel">
-          <div class="carousel-indicators">
-            {% for img in tour.carrusel.all %}
-            <button type="button" data-bs-target="#galeria" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Foto {{ forloop.counter }}"></button>
-            {% endfor %}
-          </div>
-          <div class="carousel-inner">
-            {% for img in tour.carrusel.all %}
-            <div class="carousel-item {% if forloop.first %}active{% endif %}">
-              <img src="{{ img.imagen.url }}" alt="{{ tour.titulo }}, foto {{ forloop.counter }}" loading="lazy">
-            </div>
-            {% endfor %}
-          </div>
-          <button class="carousel-control-prev" type="button" data-bs-target="#galeria" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Anterior</span>
-          </button>
-          <button class="carousel-control-next" type="button" data-bs-target="#galeria" data-bs-slide="next">
-            <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Siguiente</span>
-          </button>
-        </div>
-      </section>
-      {% endif %}
 
       <section class="em-bloque">
         <div class="row g-4">
@@ -173,6 +184,9 @@
         {% if tour.costo_frecuente %}
         <div class="em-precio-frecuente mb-3"><i class="bi bi-star-fill me-1"></i>Viajero frecuente: <strong>{{ tour.costo_frecuente|dinero }}</strong></div>
         {% endif %}
+        {% if tour.anticipo %}
+        <p class="small mb-3"><i class="bi bi-bookmark-check me-1" style="color: var(--em-rosa);"></i>Aparta con <strong>{{ tour.anticipo|dinero }}</strong> por persona y liquida hasta una semana antes del viaje.</p>
+        {% endif %}
 
         {% if proximas %}
         <div class="fw-semibold text-uppercase text-muted mb-2" style="letter-spacing:.06em;font-size:.72rem;">Fechas de salida</div>
@@ -187,9 +201,12 @@
           <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}" class="btn em-btn-whatsapp btn-lg" target="_blank" rel="noopener">
             <i class="bi bi-whatsapp me-1"></i>Apartar por WhatsApp
           </a>
-          <a href="tel:+525544652641" class="btn em-btn-contorno"><i class="bi bi-telephone me-1"></i>Llamar al 55 4465 2641</a>
+          <a href="{% url 'tours:pdf' tour.slug %}" class="btn em-btn-contorno" download="{{ tour.slug }}.pdf">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i>Descargar información (PDF)
+          </a>
+          <a href="tel:+525544652641" class="btn btn-link text-decoration-none"><i class="bi bi-telephone me-1"></i>Llamar al 55 4465 2641</a>
           {% if tour.pdf_info %}
-          <a href="{{ tour.pdf_info.url }}" class="btn btn-link text-decoration-none" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar información en PDF</a>
+          <a href="{{ tour.pdf_info.url }}" class="btn btn-link btn-sm text-decoration-none" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>Ver folleto</a>
           {% endif %}
         </div>
 

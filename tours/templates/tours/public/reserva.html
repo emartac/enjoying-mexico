@@ -91,35 +91,21 @@
     <div class="text-center mb-5">
       <div class="em-ceja">formas de pago</div>
       <h2 class="em-titulo-seccion">Depósito o transferencia</h2>
-      <p class="em-subtitulo mx-auto mb-0">Todas las cuentas están a nombre de <strong>Adhara Jalpa Flores</strong>.</p>
+      <p class="em-subtitulo mx-auto mb-0">Todas las cuentas están a nombre de <strong>{{ titular_cuentas }}</strong>.</p>
     </div>
     <div class="row g-4">
+      {% for cuenta in cuentas %}
       <div class="col-md-4">
         <div class="em-cuenta">
-          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/bancomerlogo.png" alt=""><h3>BBVA</h3></div>
+          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/{{ cuenta.logo }}" alt=""><h3>{{ cuenta.banco }}</h3></div>
           <div class="em-cuenta-cuerpo">
-            <div class="em-dato-pago"><div><div class="etiqueta">Cuenta</div><div class="valor">0470820490</div></div><button type="button" class="em-copiar" data-copiar="0470820490">Copiar</button></div>
-            <div class="em-dato-pago"><div><div class="etiqueta">CLABE</div><div class="valor">012180004708204902</div></div><button type="button" class="em-copiar" data-copiar="012180004708204902">Copiar</button></div>
+            {% for dato in cuenta.datos %}
+            <div class="em-dato-pago"><div><div class="etiqueta">{{ dato.etiqueta }}</div><div class="valor">{{ dato.valor }}</div></div><button type="button" class="em-copiar" data-copiar="{{ dato.copiar }}">Copiar</button></div>
+            {% endfor %}
           </div>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="em-cuenta">
-          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/oxxo.png" alt=""><h3>Depósito en OXXO</h3></div>
-          <div class="em-cuenta-cuerpo">
-            <div class="em-dato-pago"><div><div class="etiqueta">Tarjeta BBVA</div><div class="valor">4152 3142 9895 6692</div></div><button type="button" class="em-copiar" data-copiar="4152314298956692">Copiar</button></div>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="em-cuenta">
-          <div class="em-cuenta-cabeza"><img src="/img/iconospagos/santanderlogo.png" alt=""><h3>Santander</h3></div>
-          <div class="em-cuenta-cuerpo">
-            <div class="em-dato-pago"><div><div class="etiqueta">Cuenta</div><div class="valor">23-00035585-9</div></div><button type="button" class="em-copiar" data-copiar="23000355859">Copiar</button></div>
-            <div class="em-dato-pago"><div><div class="etiqueta">CLABE</div><div class="valor">014180230003558594</div></div><button type="button" class="em-copiar" data-copiar="014180230003558594">Copiar</button></div>
-          </div>
-        </div>
-      </div>
+      {% endfor %}
     </div>
     <p class="text-center small text-muted mt-4 mb-0"><i class="bi bi-receipt me-1"></i>Después de pagar, envíanos tu comprobante con los datos de los viajeros.</p>
   </div>

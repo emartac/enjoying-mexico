@@ -1,6 +1,6 @@
 from django.urls import path
 from django.views.generic import TemplateView
-from . import views
+from . import empresa, views
 
 app_name = 'tours'
 
@@ -11,11 +11,15 @@ urlpatterns = [
     # Páginas informativas: conservan la dirección de las páginas HTML viejas,
     # que están enlazadas desde los correos, el pase de abordar y redes sociales
     path('nosotros.html', TemplateView.as_view(template_name='tours/public/nosotros.html'), name='nosotros'),
-    path('reserva.html', TemplateView.as_view(template_name='tours/public/reserva.html'), name='reserva'),
+    path('reserva.html', TemplateView.as_view(
+        template_name='tours/public/reserva.html',
+        extra_context={'cuentas': empresa.CUENTAS, 'titular_cuentas': empresa.TITULAR_CUENTAS},
+    ), name='reserva'),
     path('terminos.html', TemplateView.as_view(template_name='tours/public/terminos.html'), name='terminos'),
 
     # Detalle público de un tour
     path('tour/<slug:slug>/', views.TourDetailView.as_view(), name='detalle'),
+    path('tour/<slug:slug>/informacion.pdf', views.tour_pdf, name='pdf'),
 
     # Panel de administración de tours
     path('tours/panel/', views.TourPanelListView.as_view(), name='panel_lista'),

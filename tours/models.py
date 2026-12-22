@@ -1,3 +1,4 @@
+import re
 import unicodedata
 import datetime
 from django.db import models
@@ -10,6 +11,27 @@ MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'ago
 def _slug(texto):
     texto = unicodedata.normalize('NFKD', texto).encode('ascii', 'ignore').decode('ascii')
     return slugify(texto)
+
+
+# Hora dentro de una línea de "Lugar de salida": 7:00, 07:00 AM, 7.30 pm, 19:00 hrs
+# El sufijo no debe seguir de letras, para no tomar "7:00 Ameca" como "7:00 AM" + "eca"
+_HORA = re.compile(r'(?<![\d:.])(\d{1,2})[:.](\d{2})(?!\d)\s*'
+                   r'((?:[ap]\.?\s?m\.?|hrs?\.?|h)(?![a-záéíóúñ]))?', re.I)
+_SEPARADORES = ' -–—|,:;·'
+
+
+def separar_punto_salida(linea):
+    """'Estadio Azteca - 07:00 AM' → ('Estadio Azteca', '07:00 AM'). Sin hora → (lugar, '')."""
+    linea = ' '.join(linea.split())
+    m = _HORA.search(linea)
+    if not m:
+        return linea.strip(_SEPARADORES), ''
+    sufijo = (m.group(3) or '').lower().replace('.', '').replace(' ', '')
+    sufijo = {'am': 'AM', 'pm': 'PM'}.get(sufijo, 'h' if sufijo else '')
+    hora = f'{m.group(1)}:{m.group(2)} {sufijo}'.strip()
+    lugar = f'{linea[:m.start()]} {linea[m.end():]}'
+    lugar = re.sub(r'\s+a\s+las?\s*$', '', lugar.strip(_SEPARADORES), flags=re.I)
+    return ' '.join(lugar.split()).strip(_SEPARADORES), hora
 
 
 class Tour(models.Model):
@@ -25,6 +47,9 @@ class Tour(models.Model):
     costo = models.DecimalField('Costo', max_digits=10, decimal_places=2)
     costo_frecuente = models.DecimalField('Costo viajero frecuente', max_digits=10, decimal_places=2,
                                           null=True, blank=True)
+    anticipo = models.DecimalField('Anticipo por persona', max_digits=10, decimal_places=2,
+                                   null=True, blank=True,
+                                   help_text='Monto para apartar un lugar. Aparece en el sitio y en el PDF.')
     incluye = models.TextField('Incluye', help_text='Un elemento por línea')
     no_incluye = models.TextField('No incluye', help_text='Un elemento por línea')
     imagen_principal = models.ImageField('Imagen principal (portada)', upload_to='tours/principal/')
@@ -69,6 +94,16 @@ class Tour(models.Model):
                 n += 1
             self.slug = slug
         super().save(*args, **kwargs)
+
+    @property
+    def puntos_salida(self):
+        """Lista de {'lugar', 'hora'} a partir de 'Lugar de salida' (una línea por punto)."""
+        puntos = []
+        for linea in self.lugar_salida.splitlines():
+            if linea.strip():
+                lugar, hora = separar_punto_salida(linea)
+                puntos.append({'lugar': lugar or linea.strip(), 'hora': hora})
+        return puntos
 
     @property
     def proximas_fechas(self):
