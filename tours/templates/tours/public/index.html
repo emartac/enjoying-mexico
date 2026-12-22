@@ -413,6 +413,7 @@
   });
 })();
 </script>
+{% if resenas %}
 <script>
 // Pasarela de reseñas: flechas y avance automático (se detiene al pasar el mouse o tocarla)
 (function () {
@@ -437,4 +438,5 @@
   setInterval(function () { if (!pausa && !document.hidden) mover(1); }, 6000);
 })();
 </script>
+{% endif %}
 {% endblock %}

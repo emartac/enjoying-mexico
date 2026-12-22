@@ -199,7 +199,8 @@ class ResenasGoogleTests(TestCase):
             resp = self.client.get(reverse('tours:index'))
         urlopen.assert_not_called()
         self.assertIsNone(resp.context['resenas'])
-        self.assertNotContains(resp, 'pasarela-resenas')
+        self.assertNotContains(resp, 'id="pasarela-resenas"')
+        self.assertNotContains(resp, 'Reseñas de 5 estrellas')
 
     def test_muestra_solo_las_de_5_estrellas_y_consulta_una_vez(self):
         with self.settings(GOOGLE_PLACES_API_KEY='clave', GOOGLE_PLACE_ID='ChIJ123'), \
