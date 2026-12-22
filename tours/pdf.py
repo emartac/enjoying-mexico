@@ -916,15 +916,15 @@ class PDFTour(FPDF):
         tarjetas = [
             ('Aparta por WhatsApp', 'Escanea el código y mándanos un mensaje.', f'(52) {empresa.TELEFONO}', enlace_wa),
             ('Ve el tour en línea', 'Fotos, fechas e itinerario siempre actualizados.',
-             self.url_tour.split('://')[-1].rstrip('/'), self.url_tour),
+             self.url_tour.split('://')[-1].rstrip('/').replace('/', '\n/', 1), self.url_tour),
         ]
         ancho = (CONTENIDO - 8) / 2
-        alto = 50
+        alto = 56
         for i, (titulo, texto, dato, enlace) in enumerate(tarjetas):
             x = MARGEN + i * (ancho + 8)
             self.tarjeta(x, y, ancho, alto, radio=5)
             qr = _qr(enlace)
-            lado_qr = 38
+            lado_qr = 34
             if qr:
                 self.image(qr, x=x + 6, y=y + 6, w=lado_qr, h=lado_qr)
                 x_texto = x + 6 + lado_qr + 5
@@ -937,10 +937,11 @@ class PDFTour(FPDF):
             self.set_font('Poppins', '', 8.5)
             self.set_text_color(*GRIS)
             fin = self.texto_en(x_texto, fin + 1.5, ancho_texto, 4.4, texto)
-            self.ajustar_fuente('PoppinsSemi', '', 8.5, dato, ancho_texto, minimo=6)
+            # Teléfono o dirección del tour debajo del QR, a todo lo ancho de la tarjeta
+            # (la dirección va en dos renglones: dominio y ruta; si aun así no cabe, se parte)
+            self.set_font('PoppinsSemi', '', 8.5)
             self.set_text_color(*ROSA)
-            self.set_xy(x_texto, fin + 2)
-            self.cell(ancho_texto, 5, dato)
+            self.texto_en(x + 6, max(y + 6 + lado_qr + 3, fin + 2), ancho - 12, 4.4, dato)
             self.link(x, y, ancho, alto, enlace)
         y += alto + 10
 
