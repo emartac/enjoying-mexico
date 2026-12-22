@@ -577,35 +577,21 @@ class PDFTour(FPDF):
             self.cell(ancho - 6, 9, foto.texto, align='C')
 
     def galeria(self, fotos, y):
-        """Fotos que sobran del itinerario, repartidas a todo lo ancho para que no quede un hueco:
-        una sola foto va como franja panorámica, tres van en una fila de tres y el resto en
-        pares (si sobra una al final, también va panorámica)."""
+        """Fotos que sobran del itinerario: como máximo 4, en pares (dos por fila). Si queda una
+        sola en la última fila, va centrada al mismo tamaño en lugar de estirarse."""
         separacion = 6
-        if len(fotos) == 3:
-            filas = [fotos]
-        else:
-            filas = [fotos[i:i + 2] for i in range(0, len(fotos), 2)]
-
-        def medidas(fila):
-            ancho = (CONTENIDO - separacion * (len(fila) - 1)) / len(fila)
-            alto = CONTENIDO * .4 if len(fila) == 1 else ancho * (.66 if len(fila) == 2 else .8)
-            return ancho, alto
-
-        y += 4
-        if y + 12 + medidas(filas[0])[1] > LIMITE:
-            y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
-        else:
-            self.set_font('Poppins', 'B', 14)
-            self.set_text_color(*TINTA)
-            self.set_xy(MARGEN, y)
-            self.cell(CONTENIDO, 8, 'Momentos del viaje')
-            y += 11
-        for fila in filas:
-            ancho, alto = medidas(fila)
+        ancho = (CONTENIDO - separacion) / 2
+        alto = ancho * .66
+        fotos = fotos[:4]
+        y += 2  # sin título: las fotos siguen al itinerario
+        for i in range(0, len(fotos), 2):
+            fila = fotos[i:i + 2]
             if y + alto > LIMITE:
-                y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
-            for n, foto in enumerate(fila):
-                self.foto_con_texto(foto, MARGEN + n * (ancho + separacion), y, ancho, alto)
+                y = self.nueva_pagina('Itinerario', ceja='Disfruta')
+            x = MARGEN if len(fila) == 2 else MARGEN + (CONTENIDO - ancho) / 2
+            for foto in fila:
+                self.foto_con_texto(foto, x, y, ancho, alto)
+                x += ancho + separacion
             y += alto + separacion
         return y
 
