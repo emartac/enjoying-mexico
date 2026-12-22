@@ -10,7 +10,7 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 from django.urls import reverse_lazy, reverse
 
 from . import empresa
-from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario
+from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, renglones
 from .forms import TourForm, DiaItinerarioForm
 
 
@@ -85,8 +85,8 @@ class TourDetailView(DetailView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         tour = self.object
-        ctx['incluye_items'] = [l.strip() for l in tour.incluye.splitlines() if l.strip()]
-        ctx['no_incluye_items'] = [l.strip() for l in tour.no_incluye.splitlines() if l.strip()]
+        ctx['incluye_items'] = renglones(tour.incluye)
+        ctx['no_incluye_items'] = renglones(tour.no_incluye)
         ctx['lugares_salida'] = tour.puntos_salida  # [{'lugar', 'hora'}]
         # Carrusel de arriba: la portada y luego las fotos del carrusel del tour
         ctx['fotos'] = [tour.imagen_principal.url] + [img.imagen.url for img in tour.carrusel.all()]

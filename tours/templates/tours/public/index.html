@@ -96,7 +96,7 @@
 <section class="em-hero">
   <img class="em-hero-foto" src="/img/descubre6.jpg" alt="Grupo de viajeros de Enjoying México en un bosque">
   <div class="container py-5">
-    <div class="em-hero-ceja">viaja como te gusta</div>
+    <div class="em-hero-ceja">Viaja como te gusta</div>
     <h1 class="mb-3">Descubre los <span class="em-script">colores de México</span></h1>
     <p class="lead mb-4">Viajes en grupo saliendo de la Ciudad de México: pueblos mágicos, playas y ciudades patrimonio, con transporte, coordinador y seguro de viajero.</p>
     <div class="d-flex flex-wrap gap-2">
@@ -135,7 +135,7 @@
   <div class="container">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
       <div>
-        <div class="em-ceja">elige tu próxima aventura</div>
+        <div class="em-ceja">Elige tu próxima aventura</div>
         <h2 class="em-titulo-seccion">Próximos tours</h2>
       </div>
       {% if tours %}<p class="text-muted mb-0" aria-live="polite"><strong id="num-tours">{{ tours|length }}</strong> <span id="num-tours-texto">tour{{ tours|length|pluralize }} disponible{{ tours|length|pluralize }}</span></p>{% endif %}
@@ -162,7 +162,7 @@
           <div class="em-filtro-chips" data-filtro="salida" role="group" aria-label="Filtrar por punto de salida">
             <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todas</button>
             {% for clave, nombre in filtro_salidas %}
-            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre }}</button>
+            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre|capfirst }}</button>
             {% endfor %}
           </div>
         </div>
@@ -231,7 +231,7 @@
 <section class="em-seccion em-seccion-crema" id="como-apartar">
   <div class="container">
     <div class="text-center mb-5">
-      <div class="em-ceja">así de fácil</div>
+      <div class="em-ceja">Así de fácil</div>
       <h2 class="em-titulo-seccion">Aparta tu lugar en 3 pasos</h2>
     </div>
     <div class="row g-4">
@@ -265,7 +265,7 @@
   <div class="container">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
       <div>
-        <div class="em-ceja">lo que dicen nuestros viajeros</div>
+        <div class="em-ceja">Lo que dicen nuestros viajeros</div>
         <h2 class="em-titulo-seccion mb-2">Reseñas de 5 estrellas</h2>
         {% if resenas.calificacion %}
         <a class="em-resenas-resumen text-decoration-none text-reset" href="{{ resenas.url }}" target="_blank" rel="noopener">
@@ -311,7 +311,7 @@
 <section class="em-seccion" id="preguntas">
   <div class="container" style="max-width: 860px;">
     <div class="text-center mb-4">
-      <div class="em-ceja">resolvemos tus dudas</div>
+      <div class="em-ceja">Resolvemos tus dudas</div>
       <h2 class="em-titulo-seccion">Preguntas frecuentes</h2>
     </div>
     <div class="accordion em-faq" id="faq">

@@ -11,13 +11,14 @@ from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
+from django.utils.text import capfirst
 from fpdf import FPDF
 from fpdf.enums import MethodReturnValue, XPos, YPos
 
 from reservaciones.utils import FUENTES, LOGO_PDF
 
 from . import empresa
-from .models import MESES_ES
+from .models import MESES_ES, renglones
 
 ANCHO, ALTO = 215.9, 279.4   # carta, en mm
 MARGEN = 18
@@ -271,7 +272,7 @@ class PDFTour(FPDF):
                       (ANCHO / 2 - 54, y + 2.2)], style='F')
         y += 8
 
-        subtitulo = tour.subtitulo_tarjeta or tour.titulo_descripcion
+        subtitulo = capfirst(tour.subtitulo_tarjeta or tour.titulo_descripcion)
         if subtitulo:
             self.set_font('Poppins', 'B', 19)
             self.set_char_spacing(1.2)
@@ -362,7 +363,7 @@ class PDFTour(FPDF):
         # Reparte las fotos entre las actividades, en orden
         bloques = []  # (número de día, [(etiqueta, foto)], [actividades sin foto])
         for dia in dias or [None]:
-            actividades = [a.strip() for a in dia.actividades.splitlines() if a.strip()] if dia else []
+            actividades = renglones(dia.actividades) if dia else []
             con_foto = []
             sin_foto = []
             for actividad in actividades:
@@ -442,13 +443,13 @@ class PDFTour(FPDF):
             if dia.titulo:
                 self.set_font('PoppinsSemi', '', 14)
                 self.set_text_color(*TINTA)
-                y = self.texto_en(MARGEN, y, CONTENIDO, 7, dia.titulo) + 3
-            self.actividades_en_lista([a.strip() for a in dia.actividades.splitlines() if a.strip()], y, dia.dia)
+                y = self.texto_en(MARGEN, y, CONTENIDO, 7, capfirst(dia.titulo)) + 3
+            self.actividades_en_lista(renglones(dia.actividades), y, dia.dia)
 
     def incluye(self):
         tour = self.tour
-        incluye = [l.strip() for l in tour.incluye.splitlines() if l.strip()]
-        no_incluye = [l.strip() for l in tour.no_incluye.splitlines() if l.strip()]
+        incluye = renglones(tour.incluye)
+        no_incluye = renglones(tour.no_incluye)
         puntos = tour.puntos_salida
         self.add_page()
         y = self.franja() + 10
@@ -653,11 +654,11 @@ class PDFTour(FPDF):
         r = 56
         self.set_fill_color(245, 245, 245)
         self.ellipse(ANCHO / 2 - r, ALTO / 2 - r, 2 * r, 2 * r, 'F')
-        renglones = [('SÉ VIAJERO', (240, 75, 110)), ('FRECUENTE', (250, 180, 50)),
+        lineas_sello = [('SÉ VIAJERO', (240, 75, 110)), ('FRECUENTE', (250, 180, 50)),
                      ('DESPUÉS DE TU', (140, 195, 50)), ('PRIMER', (50, 195, 215)), ('VIAJE', (50, 195, 215))]
-        y = ALTO / 2 - len(renglones) * 11 / 2
+        y = ALTO / 2 - len(lineas_sello) * 11 / 2
         self.set_font('Poppins', 'B', 21)
-        for texto, color in renglones:
+        for texto, color in lineas_sello:
             self.set_text_color(*color)
             self.set_xy(ANCHO / 2 - r, y)
             self.cell(2 * r, 11, texto, align='C')

@@ -8,7 +8,7 @@ sombreado (suave|normal|fuerte), id_prefijo (opcional, para la vista previa del 
   <div class="tarjeta-em-capa">
     <img class="tarjeta-em-logo" src="/img/logoborde.png" alt="Enjoying México">
     <div class="tarjeta-em-titulo">{{ titulo }}</div>
-    <div class="tarjeta-em-subtitulo"{% if not subtitulo %} style="display:none"{% endif %}>{{ subtitulo }}</div>
+    <div class="tarjeta-em-subtitulo"{% if not subtitulo %} style="display:none"{% endif %}>{{ subtitulo|capfirst }}</div>
     <div class="tarjeta-em-fecha"{% if not fecha_texto %} style="display:none"{% endif %}><span>{{ fecha_texto }}</span></div>
   </div>
 </div>

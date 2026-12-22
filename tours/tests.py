@@ -119,6 +119,18 @@ class PuntosDeSalidaTests(TestCase):
         resp = self.client.get(reverse('tours:index'))
         self.assertEqual(resp.context['tours'][0].salidas, ['Estadio Azteca', 'Metro Tepalcates', 'Sin hora'])
 
+    def test_textos_capturados_en_minusculas_empiezan_con_mayuscula(self):
+        tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)],
+                          salidas='metro chabacano - 07:00 AM', incluye='transporte redondo\nguía',
+                          no_incluye='comidas', titulo_descripcion='un gran día')
+        DiaItinerario.objects.create(tour=tour, dia=1, titulo='peña de bernal', actividades='subida a la peña')
+        self.assertEqual(tour.puntos_salida[0]['lugar'], 'Metro chabacano')
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertEqual(resp.context['incluye_items'], ['Transporte redondo', 'Guía'])
+        for texto in ('Comidas', 'Un gran día', 'Peña de bernal', 'Subida a la peña', 'Metro chabacano'):
+            self.assertContains(resp, texto)
+        self.assertEqual(self.client.get(reverse('tours:pdf', args=[tour.slug])).status_code, 200)
+
 
 class PDFYCarruselTests(TestCase):
     def setUp(self):

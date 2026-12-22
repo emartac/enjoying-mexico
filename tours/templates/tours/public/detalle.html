@@ -104,8 +104,8 @@
     <div class="col-lg-8">
 
       <section class="em-bloque">
-        <div class="em-ceja">acerca del tour</div>
-        <h2>{{ tour.titulo_descripcion }}</h2>
+        <div class="em-ceja">Acerca del tour</div>
+        <h2>{{ tour.titulo_descripcion|capfirst }}</h2>
         <p class="text-secondary" style="white-space: pre-line;">{{ tour.descripcion }}</p>
       </section>
 
@@ -121,7 +121,7 @@
         <h3 class="h6 mt-4 mb-2"><i class="bi bi-geo-alt-fill me-1" style="color: var(--em-rosa);"></i>Puntos de salida</h3>
         <ul class="list-unstyled mb-0 em-puntos">
           {% for punto in lugares_salida %}
-          <li><span class="em-punto-num">{{ forloop.counter }}</span><span class="flex-grow-1">{{ punto.lugar }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
+          <li><span class="em-punto-num">{{ forloop.counter }}</span><span class="flex-grow-1">{{ punto.lugar|capfirst }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
           {% endfor %}
         </ul>
         {% endif %}
@@ -132,12 +132,12 @@
         <div class="row g-4">
           <div class="{% if no_incluye_items %}col-md-6{% else %}col-12{% endif %}">
             <h2>Incluye</h2>
-            <ul class="em-lista-check">{% for item in incluye_items %}<li>{{ item }}</li>{% endfor %}</ul>
+            <ul class="em-lista-check">{% for item in incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
           </div>
           {% if no_incluye_items %}
           <div class="col-md-6">
             <h2>No incluye</h2>
-            <ul class="em-lista-check em-lista-no">{% for item in no_incluye_items %}<li>{{ item }}</li>{% endfor %}</ul>
+            <ul class="em-lista-check em-lista-no">{% for item in no_incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
           </div>
           {% endif %}
         </div>
@@ -146,13 +146,13 @@
 
       {% if tour.itinerario.all %}
       <section class="em-bloque">
-        <div class="em-ceja">disfruta</div>
+        <div class="em-ceja">Disfruta</div>
         <h2>Itinerario</h2>
         <div class="em-itinerario">
           {% for dia in tour.itinerario.all %}
           <div class="em-dia">
-            <h3>Día {{ dia.dia }}{% if dia.titulo %} · {{ dia.titulo }}{% endif %}</h3>
-            <ul>{% for act in dia.actividades.splitlines %}{% if act.strip %}<li>{{ act.strip }}</li>{% endif %}{% endfor %}</ul>
+            <h3>Día {{ dia.dia }}{% if dia.titulo %} · {{ dia.titulo|capfirst }}{% endif %}</h3>
+            <ul>{% for act in dia.actividades.splitlines %}{% if act.strip %}<li>{{ act.strip|capfirst }}</li>{% endif %}{% endfor %}</ul>
           </div>
           {% endfor %}
         </div>

@@ -2,7 +2,7 @@ import re
 import unicodedata
 import datetime
 from django.db import models
-from django.utils.text import slugify
+from django.utils.text import capfirst, slugify
 
 MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
             'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -32,6 +32,11 @@ def separar_punto_salida(linea):
     lugar = f'{linea[:m.start()]} {linea[m.end():]}'
     lugar = re.sub(r'\s+a\s+las?\s*$', '', lugar.strip(_SEPARADORES), flags=re.I)
     return ' '.join(lugar.split()).strip(_SEPARADORES), hora
+
+
+def renglones(texto):
+    """Un elemento por renglón, sin vacíos y empezando con mayúscula."""
+    return [capfirst(l.strip()) for l in (texto or '').splitlines() if l.strip()]
 
 
 class Tour(models.Model):
@@ -102,7 +107,7 @@ class Tour(models.Model):
         for linea in self.lugar_salida.splitlines():
             if linea.strip():
                 lugar, hora = separar_punto_salida(linea)
-                puntos.append({'lugar': lugar or linea.strip(), 'hora': hora})
+                puntos.append({'lugar': capfirst(lugar or linea.strip()), 'hora': hora})
         return puntos
 
     @property
