@@ -155,6 +155,8 @@ class FechaSalida(models.Model):
 class ImagenCarrusel(models.Model):
     tour = models.ForeignKey(Tour, on_delete=models.CASCADE, related_name='carrusel')
     imagen = models.ImageField('Imagen', upload_to='tours/carrusel/')
+    texto = models.CharField('Texto sobre la foto', max_length=120, blank=True,
+                             help_text='Opcional, ej.: Villa Iluminada de Atlixco.')
     orden = models.PositiveIntegerField('Orden', default=0)
 
     class Meta:

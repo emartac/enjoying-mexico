@@ -19,7 +19,7 @@
       <div class="card shadow-sm mb-3" id="carrusel">
         <div class="card-header fw-semibold"><i class="bi bi-images me-1"></i>Fotos del carrusel</div>
         <div class="card-body">
-          <p class="small text-muted mb-3">Aparecen en la parte de arriba de la página del tour, después de la imagen principal, y en el itinerario del PDF.</p>
+          <p class="small text-muted mb-3">Aparecen en la sección "Experiencias" de la página del tour, debajo del itinerario, con el texto que escribas en cada una. También se usan en el PDF.</p>
           {% for error in errores_carrusel %}<div class="alert alert-danger py-2 small">{{ error }}</div>{% endfor %}
           {% if tour and tour.carrusel.all %}
           <div class="row g-2 mb-3">
@@ -32,6 +32,8 @@
                   <input type="checkbox" name="carrusel_quitar" value="{{ img.pk }}" class="form-check-input mt-0"> Quitar
                 </span>
               </label>
+              <input type="text" name="carrusel_texto_{{ img.pk }}" value="{{ img.texto }}" maxlength="120"
+                     class="form-control form-control-sm mt-1" placeholder="Texto sobre la foto" aria-label="Texto de la foto {{ forloop.counter }}">
             </div>
             {% endfor %}
           </div>
@@ -214,6 +216,14 @@
       img.style.cssText = 'aspect-ratio:4/3;object-fit:cover;outline:2px dashed #0d6efd;';
       img.src = URL.createObjectURL(f);
       col.appendChild(img);
+      // Texto de cada foto nueva: se manda en el mismo orden que los archivos
+      var texto = document.createElement('input');
+      texto.type = 'text';
+      texto.name = 'carrusel_nuevas_texto';
+      texto.maxLength = 120;
+      texto.className = 'form-control form-control-sm mt-1';
+      texto.placeholder = 'Texto sobre la foto';
+      col.appendChild(texto);
       vista.appendChild(col);
     });
   });

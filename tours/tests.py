@@ -162,10 +162,16 @@ class PDFYCarruselTests(TestCase):
         self.assertEqual(self.client.get(reverse('tours:pdf', args=[self.tour.slug])).status_code, 404)
 
     def test_carrusel_y_boton_pdf_en_el_detalle(self):
+        ImagenCarrusel.objects.filter(imagen='tours/carrusel/a.jpg').update(texto='Villa Iluminada de Atlixco')
         resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
-        self.assertEqual(resp.context['fotos'],
-                         ['/media/tours/principal/x.jpg', '/media/tours/carrusel/a.jpg', '/media/tours/carrusel/b.jpg'])
-        self.assertContains(resp, 'carruselPortada')
+        self.assertEqual(resp.context['fotos'], [
+            {'url': '/media/tours/carrusel/a.jpg', 'texto': 'Villa Iluminada de Atlixco'},
+            {'url': '/media/tours/carrusel/b.jpg', 'texto': ''},
+        ])
+        # La portada es solo la imagen principal; el carrusel va en "Experiencias"
+        self.assertContains(resp, 'class="em-hero-foto" src="/media/tours/principal/x.jpg"')
+        self.assertContains(resp, 'id="carruselExperiencias"')
+        self.assertContains(resp, '<div class="em-experiencias-texto">Villa Iluminada de Atlixco</div>', html=False)
         self.assertContains(resp, reverse('tours:pdf', args=[self.tour.slug]))
         self.assertContains(resp, 'Aparta con <strong>$700.00</strong>')
 
@@ -233,6 +239,15 @@ class CarruselEnElEditorTests(EditorDeTourBase):
         self.assertEqual(len(fotos), 2)
         self.assertNotIn(self.vieja, fotos)
         self.assertLess(fotos[0].orden, fotos[1].orden)
+
+    def test_guarda_los_textos_de_las_fotos(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]), self._datos(**{
+            f'carrusel_texto_{self.vieja.pk}': '  Villa   Iluminada  ',
+            'carrusel_nuevas': [self._foto('a.png'), self._foto('b.png')],
+            'carrusel_nuevas_texto': ['Zócalo de Atlixco', ''],
+        }))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.assertEqual([f.texto for f in self.tour.carrusel.all()], ['Villa Iluminada', 'Zócalo de Atlixco', ''])
 
     def test_archivo_que_no_es_imagen_no_guarda_nada(self):
         falso = SimpleUploadedFile('nota.png', b'no soy una imagen', content_type='image/png')

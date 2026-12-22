@@ -372,7 +372,7 @@ class PDFTour(FPDF):
                 else:
                     sin_foto.append(actividad)
             bloques.append([dia.dia if dia else None, con_foto, sin_foto])
-        bloques[-1][1].extend(('', foto) for foto in fotos)  # fotos de sobra, sin etiqueta
+        bloques[-1][1].extend((foto.texto, foto) for foto in fotos)  # fotos de sobra: con su propio texto
 
         ancho_foto, alto_foto, separacion, y0 = ANCHO * .67, 68, 4, 52
         for numero, con_foto, sin_foto in bloques:

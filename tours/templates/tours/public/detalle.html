@@ -8,15 +8,26 @@
 {% block extra_head %}
 <style>
   .em-detalle-hero { position: relative; min-height: min(70vh, 560px); display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: var(--em-tinta); }
-  .em-hero-carrusel, .em-hero-carrusel .carousel-inner, .em-hero-carrusel .carousel-item { position: absolute; inset: 0; height: 100%; }
-  .em-hero-carrusel .carousel-item img { width: 100%; height: 100%; object-fit: cover; }
+  .em-hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .em-detalle-hero::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
                             background: linear-gradient(to top, rgba(43,34,48,.88) 0%, rgba(43,34,48,.35) 50%, rgba(43,34,48,0) 75%); }
   .em-detalle-hero .container { position: relative; z-index: 2; pointer-events: none; }
   .em-detalle-hero .container a { pointer-events: auto; }
-  .em-hero-carrusel .carousel-control-prev, .em-hero-carrusel .carousel-control-next { z-index: 3; width: 8%; }
-  .em-hero-carrusel .carousel-indicators { z-index: 3; top: 1rem; bottom: auto; justify-content: flex-end; margin: 0 1.5rem 0 auto; }
-  .em-hero-carrusel .carousel-indicators [data-bs-target] { width: 10px; height: 10px; border-radius: 50%; border: 0; }
+
+  /* Carrusel de experiencias, con el texto de cada foto encima */
+  .em-experiencias { border-radius: var(--em-radio); overflow: hidden; background: var(--em-tinta); }
+  .em-experiencias .carousel-item { aspect-ratio: 3 / 2; }
+  .em-experiencias .carousel-item img { width: 100%; height: 100%; object-fit: cover; }
+  .em-experiencias .carousel-item::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+                                          background: linear-gradient(to top, rgba(43,34,48,.8) 0%, rgba(43,34,48,0) 45%); }
+  .em-experiencias-texto { position: absolute; left: 0; right: 0; bottom: 2.6rem; z-index: 2; padding: 0 12%; text-align: center;
+                           color: #fff; font-weight: 700; font-size: clamp(1.05rem, 2.6vw, 1.6rem); line-height: 1.2;
+                           text-shadow: 0 2px 8px rgba(0,0,0,.45); }
+  .em-experiencias .carousel-indicators { z-index: 3; margin-bottom: 1rem; }
+  .em-experiencias .carousel-indicators [data-bs-target] { width: 28px; height: 4px; border-radius: 2px; border: 0; }
+  .em-experiencias .carousel-control-prev, .em-experiencias .carousel-control-next { z-index: 3; width: 12%; }
+  .em-experiencias .carousel-control-prev-icon, .em-experiencias .carousel-control-next-icon {
+    background-color: var(--em-rosa); border-radius: 50%; background-size: 50%; width: 2.6rem; height: 2.6rem; }
 
   .em-puntos li { display: flex; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px dashed var(--em-borde); }
   .em-puntos li:last-child { border-bottom: 0; }
@@ -80,30 +91,7 @@
 
 {% block contenido %}
 <section class="em-detalle-hero">
-  <div id="carruselPortada" class="carousel slide carousel-fade em-hero-carrusel" {% if fotos|length > 1 %}data-bs-ride="carousel" data-bs-interval="5000"{% endif %}>
-    {% if fotos|length > 1 %}
-    <div class="carousel-indicators">
-      {% for url in fotos %}
-      <button type="button" data-bs-target="#carruselPortada" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Foto {{ forloop.counter }}"></button>
-      {% endfor %}
-    </div>
-    {% endif %}
-    <div class="carousel-inner">
-      {% for url in fotos %}
-      <div class="carousel-item{% if forloop.first %} active{% endif %}">
-        <img src="{{ url }}" alt="{{ tour.titulo }}, foto {{ forloop.counter }}"{% if not forloop.first %} loading="lazy"{% endif %}>
-      </div>
-      {% endfor %}
-    </div>
-    {% if fotos|length > 1 %}
-    <button class="carousel-control-prev" type="button" data-bs-target="#carruselPortada" data-bs-slide="prev">
-      <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Foto anterior</span>
-    </button>
-    <button class="carousel-control-next" type="button" data-bs-target="#carruselPortada" data-bs-slide="next">
-      <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Foto siguiente</span>
-    </button>
-    {% endif %}
-  </div>
+  <img class="em-hero-foto" src="{{ tour.imagen_principal.url }}" alt="{{ tour.titulo }}">
   <div class="container pb-4 pt-5">
     <nav aria-label="Ruta" class="em-migas small mb-2"><a href="/">Inicio</a> <span class="mx-1">›</span> <a href="/#tours">Tours</a></nav>
     <h1 class="mb-3">{{ tour.titulo }}</h1>
@@ -199,6 +187,38 @@
       </section>
       {% endif %}
 
+
+      {% if fotos %}
+      <section class="em-bloque">
+        <div class="em-ceja">Vive</div>
+        <h2>Experiencias</h2>
+        <div id="carruselExperiencias" class="carousel slide em-experiencias" {% if fotos|length > 1 %}data-bs-ride="carousel" data-bs-interval="5000"{% endif %}>
+          {% if fotos|length > 1 %}
+          <div class="carousel-indicators">
+            {% for foto in fotos %}
+            <button type="button" data-bs-target="#carruselExperiencias" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Foto {{ forloop.counter }}"></button>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="carousel-inner">
+            {% for foto in fotos %}
+            <div class="carousel-item{% if forloop.first %} active{% endif %}">
+              <img src="{{ foto.url }}" alt="{{ foto.texto|default:tour.titulo }}" loading="lazy">
+              {% if foto.texto %}<div class="em-experiencias-texto">{{ foto.texto }}</div>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% if fotos|length > 1 %}
+          <button class="carousel-control-prev" type="button" data-bs-target="#carruselExperiencias" data-bs-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Foto anterior</span>
+          </button>
+          <button class="carousel-control-next" type="button" data-bs-target="#carruselExperiencias" data-bs-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Foto siguiente</span>
+          </button>
+          {% endif %}
+        </div>
+      </section>
+      {% endif %}
 
       <section class="em-bloque mb-0">
         <div class="p-4 rounded-4" style="background: var(--em-crema);">

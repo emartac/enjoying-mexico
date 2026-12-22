@@ -121,8 +121,8 @@ class TourDetailView(DetailView):
         ctx['incluye_items'] = renglones(tour.incluye)
         ctx['no_incluye_items'] = renglones(tour.no_incluye)
         ctx['lugares_salida'] = tour.puntos_salida  # [{'lugar', 'hora'}]
-        # Carrusel de arriba: la portada y luego las fotos del carrusel del tour
-        ctx['fotos'] = [tour.imagen_principal.url] + [img.imagen.url for img in tour.carrusel.all()]
+        # Carrusel de "Experiencias", debajo del itinerario: fotos con su texto
+        ctx['fotos'] = [{'url': img.imagen.url, 'texto': img.texto} for img in tour.carrusel.all()]
         hoy = datetime.date.today()
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         ctx['meses'] = empresa.pagos_a_meses(tour.costo)  # ya con comisión bancaria
@@ -164,14 +164,27 @@ def _fotos_nuevas_carrusel(request):
     return validas, errores
 
 
+def _texto_foto(valor):
+    return ' '.join((valor or '').split())[:120]
+
+
 def _guardar_carrusel(request, tour, nuevas):
-    """Quita las fotos marcadas y agrega las nuevas al final del carrusel."""
+    """Quita las fotos marcadas, actualiza los textos y agrega las nuevas al final.
+
+    Los textos de las fotos nuevas llegan en el mismo orden en que se eligieron."""
     quitar = [pk for pk in request.POST.getlist('carrusel_quitar') if pk.isdigit()]
     if quitar:
         ImagenCarrusel.objects.filter(tour=tour, pk__in=quitar).delete()
+    for foto in tour.carrusel.all():
+        clave = f'carrusel_texto_{foto.pk}'
+        if clave in request.POST and _texto_foto(request.POST[clave]) != foto.texto:
+            foto.texto = _texto_foto(request.POST[clave])
+            foto.save(update_fields=['texto'])
+    textos = request.POST.getlist('carrusel_nuevas_texto')
     orden = (tour.carrusel.aggregate(m=Max('orden'))['m'] or 0) + 1
     for n, foto in enumerate(nuevas):
-        ImagenCarrusel.objects.create(tour=tour, imagen=foto, orden=orden + n)
+        texto = _texto_foto(textos[n]) if n < len(textos) else ''
+        ImagenCarrusel.objects.create(tour=tour, imagen=foto, texto=texto, orden=orden + n)
 
 
 @login_required
