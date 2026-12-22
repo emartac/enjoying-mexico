@@ -22,6 +22,10 @@ urlpatterns = [
     path('tour/<slug:slug>/', views.TourDetailView.as_view(), name='detalle'),
     path('tour/<slug:slug>/informacion.pdf', views.tour_pdf, name='pdf'),
 
+    # Miniatura que muestran WhatsApp y Facebook al compartir un enlace
+    path('compartir/tour/<slug:slug>.jpg', views.imagen_compartir, name='compartir_tour'),
+    path('compartir/<slug:pagina>.jpg', views.imagen_compartir, name='compartir'),
+
     # Panel de administración de tours
     path('tours/panel/', views.TourPanelListView.as_view(), name='panel_lista'),
     path('tours/panel/nuevo/', views.tour_crear, name='crear'),

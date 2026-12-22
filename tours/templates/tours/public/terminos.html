@@ -1,7 +1,7 @@
 {% extends 'tours/public/base_publica.html' %}
 {% block titulo %}Términos y condiciones | Enjoying México{% endblock %}
 {% block og_titulo %}Términos y condiciones | Enjoying México{% endblock %}
-{% block og_image %}/img/terminos.jpg{% endblock %}
+{% block og_image %}{% url 'tours:compartir' 'terminos' %}{% endblock %}
 {% block descripcion %}Términos y condiciones de los viajes de Enjoying México: reservaciones, pago completo y pases de abordar, cancelaciones y reglas durante el viaje.{% endblock %}
 
 {% block extra_head %}

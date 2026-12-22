@@ -1,7 +1,7 @@
 {% extends 'tours/public/base_publica.html' %}
 {% block titulo %}Reserva tu viaje y formas de pago | Enjoying México{% endblock %}
 {% block og_titulo %}Reserva tu viaje | Enjoying México{% endblock %}
-{% block og_image %}/img/reservaportada.jpeg{% endblock %}
+{% block og_image %}{% url 'tours:compartir' 'reserva' %}{% endblock %}
 {% block descripcion %}Cómo reservar tu viaje con Enjoying México y nuestras formas de pago: depósito, transferencia, OXXO, tarjeta a meses y PayPal.{% endblock %}
 
 {% block extra_head %}

@@ -3,7 +3,7 @@
 {% block titulo %}{{ tour.titulo }} | Enjoying México{% endblock %}
 {% block descripcion %}{{ tour.titulo_descripcion }}. {{ tour.descripcion|truncatechars:140 }}{% endblock %}
 {% block og_titulo %}{{ tour.titulo }} | Enjoying México{% endblock %}
-{% block og_image %}{{ tour.imagen_principal.url }}{% endblock %}
+{% block og_image %}{% url 'tours:compartir_tour' tour.slug %}{% endblock %}
 
 {% block extra_head %}
 <style>

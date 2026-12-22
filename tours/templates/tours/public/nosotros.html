@@ -1,7 +1,7 @@
 {% extends 'tours/public/base_publica.html' %}
 {% block titulo %}Somos Enjoying México | Tours en México{% endblock %}
 {% block og_titulo %}Somos Enjoying México{% endblock %}
-{% block og_image %}/img/nosotros/5.png{% endblock %}
+{% block og_image %}{% url 'tours:compartir' 'nosotros' %}{% endblock %}
 {% block descripcion %}Somos una empresa creada para todos los que aman viajar. Grupos exclusivos, staff experto, rutas increíbles y beneficios para viajeros frecuentes.{% endblock %}
 
 {% block extra_head %}

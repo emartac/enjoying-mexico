@@ -107,6 +107,33 @@ class PaginasInformativasTests(TestCase):
             self.assertContains(resp, texto)
             self.assertContains(resp, 'em-whatsapp-flotante')  # plantilla nueva
 
+    def test_miniatura_al_compartir(self):
+        # La etiqueta lleva la dirección completa (WhatsApp no acepta rutas relativas)
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, '<meta property="og:image" content="https://testserver/compartir/portada.jpg">')
+        self.assertContains(resp, '<meta property="og:url" content="https://testserver/">')
+        resp = self.client.get('/nosotros.html')
+        self.assertContains(resp, 'content="https://testserver/compartir/nosotros.jpg"')
+
+        # Y la imagen sale en 1200×630, en JPEG y ligera
+        for url in ['/compartir/portada.jpg', '/compartir/nosotros.jpg', '/compartir/reserva.jpg',
+                    '/compartir/terminos.jpg']:
+            resp = self.client.get(url)
+            self.assertEqual(resp['Content-Type'], 'image/jpeg', url)
+            self.assertLess(len(resp.content), 300 * 1024, url)
+            self.assertEqual(Image.open(BytesIO(resp.content)).size, (1200, 630), url)
+        self.assertEqual(self.client.get('/compartir/otra.jpg').status_code, 404)
+
+    def test_miniatura_del_tour(self):
+        tour = crear_tour('Peña de Bernal', [HOY + datetime.timedelta(days=5)])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, f'content="https://testserver/compartir/tour/{tour.slug}.jpg"')
+        # Su imagen no existe en las pruebas: se usa la del inicio en lugar de fallar
+        resp = self.client.get(f'/compartir/tour/{tour.slug}.jpg')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Image.open(BytesIO(resp.content)).size, (1200, 630))
+        self.assertEqual(self.client.get('/compartir/tour/no-existe.jpg').status_code, 404)
+
     def test_terminos_completos(self):
         resp = self.client.get(reverse('tours:terminos'))
         # Las 4 secciones con todos sus puntos, copiados de la página anterior

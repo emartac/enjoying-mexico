@@ -126,6 +126,71 @@ class TourDetailView(DetailView):
         return ctx
 
 
+# Imagen de vista previa al compartir el enlace (WhatsApp, Facebook...) de cada página informativa,
+# relativa a la carpeta del sitio público
+IMAGENES_COMPARTIR = {
+    'portada': 'img/descubre6.jpg',
+    'nosotros': 'img/nosotros/5.png',
+    'reserva': 'img/reservaportada.jpeg',
+    'terminos': 'img/terminos.jpg',
+}
+COMPARTIR_TAMANO = (1200, 630)
+
+
+def _jpg_compartir(archivo):
+    """La imagen recortada a 1200×630 y ligera: WhatsApp no pone miniatura si la imagen pesa mucho."""
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    with Image.open(archivo) as img:
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ('RGBA', 'LA', 'P'):
+            img = img.convert('RGBA')
+            fondo = Image.new('RGB', img.size, (255, 255, 255))
+            fondo.paste(img, mask=img.getchannel('A'))
+            img = fondo
+        img = ImageOps.fit(img.convert('RGB'), COMPARTIR_TAMANO, Image.LANCZOS)
+    salida = BytesIO()
+    img.save(salida, 'JPEG', quality=80, optimize=True, progressive=True)
+    return salida.getvalue()
+
+
+def imagen_compartir(request, pagina='portada', slug=None):
+    """Miniatura para compartir: la portada del tour o la imagen de la página; si falla, la del inicio."""
+    from pathlib import Path
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.http import Http404, HttpResponse
+
+    sitio = Path(settings.STATIC_SITE_ROOT)
+    portada = sitio / IMAGENES_COMPARTIR['portada']
+    if slug:
+        tour = get_object_or_404(Tour, slug=slug, activo=True)
+        origen, clave = tour.imagen_principal, f'compartir:tour:{tour.imagen_principal.name}'
+    elif pagina in IMAGENES_COMPARTIR:
+        origen = sitio / IMAGENES_COMPARTIR[pagina]
+        clave = f'compartir:{pagina}'
+    else:
+        raise Http404
+
+    datos = cache.get(clave)
+    if datos is None:
+        try:
+            if slug:
+                with origen.open('rb') as archivo:
+                    datos = _jpg_compartir(archivo)
+            else:
+                datos = _jpg_compartir(origen)
+            cache.set(clave, datos, 60 * 60 * 24)
+        except Exception:  # imagen que falta o no se puede leer: la del inicio, sin guardarla
+            try:
+                datos = _jpg_compartir(portada)
+            except Exception:
+                raise Http404
+    respuesta = HttpResponse(datos, content_type='image/jpeg')
+    respuesta['Cache-Control'] = 'public, max-age=86400'
+    return respuesta
+
+
 def tour_pdf(request, slug):
     """PDF con la información del tour, generado con sus datos (portada, itinerario, precios...)."""
     from django.http import HttpResponse
