@@ -15,19 +15,19 @@
   .em-detalle-hero .container a { pointer-events: auto; }
 
   /* Carrusel de experiencias, con el texto de cada foto encima */
-  .em-experiencias { border-radius: var(--em-radio); overflow: hidden; background: var(--em-tinta); }
+  .em-experiencias { max-width: 560px; margin: 0 auto; border-radius: var(--em-radio); overflow: hidden; background: var(--em-tinta); }
   .em-experiencias .carousel-item { aspect-ratio: 3 / 2; }
   .em-experiencias .carousel-item img { width: 100%; height: 100%; object-fit: cover; }
   .em-experiencias .carousel-item::after { content: ''; position: absolute; inset: 0; pointer-events: none;
                                           background: linear-gradient(to top, rgba(43,34,48,.8) 0%, rgba(43,34,48,0) 45%); }
   .em-experiencias-texto { position: absolute; left: 0; right: 0; bottom: 2.6rem; z-index: 2; padding: 0 12%; text-align: center;
-                           color: #fff; font-weight: 700; font-size: clamp(1.05rem, 2.6vw, 1.6rem); line-height: 1.2;
+                           color: #fff; font-weight: 700; font-size: clamp(1rem, 2.2vw, 1.25rem); line-height: 1.2;
                            text-shadow: 0 2px 8px rgba(0,0,0,.45); }
   .em-experiencias .carousel-indicators { z-index: 3; margin-bottom: 1rem; }
   .em-experiencias .carousel-indicators [data-bs-target] { width: 28px; height: 4px; border-radius: 2px; border: 0; }
   .em-experiencias .carousel-control-prev, .em-experiencias .carousel-control-next { z-index: 3; width: 12%; }
   .em-experiencias .carousel-control-prev-icon, .em-experiencias .carousel-control-next-icon {
-    background-color: var(--em-rosa); border-radius: 50%; background-size: 50%; width: 2.6rem; height: 2.6rem; }
+    background-color: var(--em-rosa); border-radius: 50%; background-size: 50%; width: 2.2rem; height: 2.2rem; }
 
   .em-puntos li { display: flex; align-items: center; gap: .75rem; padding: .55rem 0; border-bottom: 1px dashed var(--em-borde); }
   .em-puntos li:last-child { border-bottom: 0; }
