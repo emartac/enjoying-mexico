@@ -57,13 +57,13 @@ class SitioPublicoTests(TestCase):
         # Todos son de un día: el filtro de duración no aparece, y el de salida ya no existe
         self.assertEqual(resp.context['filtro_duraciones'], [])
         self.assertNotContains(resp, 'data-filtro="salida"')
-        self.assertNotContains(resp, 'data-filtro="duracion"')
+        self.assertNotContains(resp, 'aria-label="Filtrar por duración"')
 
         crear_tour('Chiapas', [self.en_45], duracion='4 días / 3 noches')
         crear_tour('Guanajuato', [self.en_45], duracion='Fin de semana, 2 noches')
         resp = self.client.get(reverse('tours:index'))
         self.assertEqual([c for c, _ in resp.context['filtro_duraciones']], ['un-dia', 'fin-de-semana', 'varios-dias'])
-        self.assertContains(resp, 'data-filtro="duracion"')
+        self.assertContains(resp, 'aria-label="Filtrar por duración"')
         self.assertContains(resp, 'data-duracion="varios-dias"')
 
     def test_duracion_desde_el_texto(self):
