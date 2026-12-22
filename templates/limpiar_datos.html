@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block titulo %}Borrar datos{% endblock %}
+
+{% block contenido %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-6">
+    <div class="card shadow-sm border-danger">
+      <div class="card-header bg-danger text-white">
+        <h5 class="mb-0"><i class="bi bi-exclamation-triangle me-2"></i>Borrar datos y reiniciar IDs</h5>
+      </div>
+      <div class="card-body py-4">
+        <p>Se borrarán <strong>todos</strong> estos registros, con sus pagos, habitaciones asignadas, staff, puntos de abordaje y precios:</p>
+        <ul class="list-group mb-3">
+          {% for nombre, n in conteos %}
+          <li class="list-group-item d-flex justify-content-between">
+            <span>{{ nombre }}</span><span class="fw-bold">{{ n }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="text-muted small mb-3">
+          Los tours, los tipos de habitación y los usuarios no se tocan.
+          Después del borrado, el siguiente registro de cada tabla tendrá el ID 1.
+        </p>
+        <div class="alert alert-warning small">
+          <i class="bi bi-shield-exclamation me-1"></i><strong>No se puede deshacer.</strong>
+          Haz un respaldo de la base de datos antes de continuar.
+        </div>
+        {% if total %}
+        <form method="post">
+          {% csrf_token %}
+          <label for="confirmacion" class="form-label">Para confirmar, escribe <strong>{{ palabra }}</strong>:</label>
+          <input type="text" id="confirmacion" name="confirmacion" class="form-control mb-3"
+                 autocomplete="off" required pattern="{{ palabra }}">
+          <button type="submit" class="btn btn-danger px-4 me-2"><i class="bi bi-trash me-1"></i>Borrar todo</button>
+          <a href="{% url 'home' %}" class="btn btn-secondary px-4">Cancelar</a>
+        </form>
+        {% else %}
+        <p class="mb-3">No hay nada que borrar.</p>
+        <a href="{% url 'home' %}" class="btn btn-secondary px-4">Volver</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
