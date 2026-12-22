@@ -119,8 +119,135 @@ class ClienteDeleteView(LoginRequiredMixin, DeleteView):
             return redirect('clientes:detalle', pk=self.object.pk)
 
 
+# ── Carga masiva (Excel o CSV) ──────────────────────────────────────────────
+
+# Columnas de la plantilla: (encabezado visible, ancho)
+COLUMNAS_PLANTILLA = [
+    ('Nombre', 22),
+    ('Apellido', 22),
+    ('Correo', 30),
+    ('Teléfono', 16),
+    ('Viajero frecuente', 18),
+]
+
+
+class ArchivoInvalido(Exception):
+    pass
+
+
 def _parse_bool_csv(val):
-    return val.strip().lower() in ('si', 'sí', '1', 'true', 'yes', 's')
+    return val.strip().lower() in ('si', 'sí', '1', 'true', 'yes', 's', 'verdadero')
+
+
+def _normalizar_encabezado(h):
+    """'Teléfono' → 'telefono', 'Viajero frecuente (Sí/No)' → 'viajero_frecuente'."""
+    import unicodedata
+    h = str(h or '').split('(')[0].strip().lower()
+    h = ''.join(c for c in unicodedata.normalize('NFD', h) if unicodedata.category(c) != 'Mn')
+    return '_'.join(h.split())
+
+
+def _texto_celda(v):
+    """Valor de una celda de Excel como texto (teléfonos numéricos sin '.0')."""
+    import datetime
+    if v is None:
+        return ''
+    if isinstance(v, bool):
+        return 'si' if v else 'no'
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    if isinstance(v, (datetime.date, datetime.datetime)):
+        return v.strftime('%d/%m/%Y')
+    return str(v).strip()
+
+
+def _filas_excel(archivo):
+    from zipfile import BadZipFile
+    from openpyxl import load_workbook
+    from openpyxl.utils.exceptions import InvalidFileException
+    try:
+        libro = load_workbook(archivo, read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException, KeyError, OSError, ValueError):
+        raise ArchivoInvalido('No se pudo leer el archivo de Excel. Guárdalo como .xlsx e inténtalo de nuevo.')
+    hoja = libro['Clientes'] if 'Clientes' in libro.sheetnames else libro.worksheets[0]
+    filas = hoja.iter_rows(values_only=True)
+    encabezados = [_normalizar_encabezado(h) for h in next(filas, ())]
+    resultado = []
+    for i, valores in enumerate(filas, start=2):
+        fila = {h: _texto_celda(v) for h, v in zip(encabezados, valores) if h}
+        if any(fila.values()):  # las filas vacías de la plantilla se ignoran
+            resultado.append((i, fila))
+    libro.close()
+    return encabezados, resultado
+
+
+def _filas_csv(archivo):
+    datos = archivo.read()
+    try:
+        contenido = datos.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        contenido = datos.decode('latin-1')
+    reader = csv.reader(io.StringIO(contenido))
+    encabezados = [_normalizar_encabezado(h) for h in next(reader, [])]
+    resultado = []
+    for i, valores in enumerate(reader, start=2):
+        fila = {h: v.strip() for h, v in zip(encabezados, valores) if h}
+        if any(fila.values()):
+            resultado.append((i, fila))
+    return encabezados, resultado
+
+
+@login_required
+def plantilla_clientes(request):
+    """Plantilla de Excel para que los clientes llenen sus datos."""
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = 'Clientes'
+    encabezado_fill = PatternFill('solid', fgColor='C94488')
+    for col, (titulo, ancho) in enumerate(COLUMNAS_PLANTILLA, start=1):
+        celda = hoja.cell(row=1, column=col, value=titulo)
+        celda.font = Font(bold=True, color='FFFFFF')
+        celda.fill = encabezado_fill
+        celda.alignment = Alignment(horizontal='center')
+        hoja.column_dimensions[celda.column_letter].width = ancho
+    hoja.freeze_panes = 'A2'
+    # Teléfono como texto: conserva ceros, espacios y guiones
+    for fila in range(2, 1001):
+        hoja.cell(row=fila, column=4).number_format = '@'
+    sino = DataValidation(type='list', formula1='"Sí,No"', allow_blank=True,
+                          error='Elige Sí o No.', errorTitle='Viajero frecuente')
+    hoja.add_data_validation(sino)
+    sino.add('E2:E1000')
+
+    ayuda = libro.create_sheet('Instrucciones')
+    ayuda.column_dimensions['A'].width = 95
+    lineas = [
+        ('Cómo llenar la plantilla', True),
+        ('', False),
+        ('• Escribe un cliente por fila en la hoja "Clientes", a partir de la fila 2.', False),
+        ('• Solo el Nombre es obligatorio. Apellido, correo y teléfono son opcionales.', False),
+        ('• Si dejas el Apellido vacío, se toma la última palabra del Nombre como apellido.', False),
+        ('• Viajero frecuente: elige Sí o No de la lista. Si lo dejas vacío, se toma como No.', False),
+        ('• Si un correo ya está registrado, esa fila se omite y no se modifica al cliente existente.', False),
+        ('• No cambies los encabezados de la fila 1.', False),
+        ('', False),
+        ('Ejemplo', True),
+        ('Juan | García | juan@ejemplo.com | 55 1234 5678 | Sí', False),
+        ('María López | (vacío) | maria@ejemplo.com | 55 8765 4321 | No', False),
+    ]
+    for fila, (texto, negrita) in enumerate(lineas, start=1):
+        ayuda.cell(row=fila, column=1, value=texto).font = Font(bold=negrita, size=13 if negrita else 11)
+
+    respuesta = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    respuesta['Content-Disposition'] = 'attachment; filename="plantilla_clientes.xlsx"'
+    libro.save(respuesta)
+    return respuesta
 
 
 @login_required
@@ -131,20 +258,25 @@ def carga_masiva(request):
 
     archivo = request.FILES.get('archivo')
     if not archivo:
-        messages.error(request, 'Selecciona un archivo CSV.')
+        messages.error(request, 'Selecciona un archivo de Excel (.xlsx) o CSV.')
         return render(request, 'clientes/carga_masiva.html', {'titulo': titulo})
 
+    nombre_archivo = archivo.name.lower()
     try:
-        contenido = archivo.read().decode('utf-8-sig')
-    except UnicodeDecodeError:
-        archivo.seek(0)
-        contenido = archivo.read().decode('latin-1')
-
-    reader = csv.DictReader(io.StringIO(contenido))
-    headers = [h.strip().lower() for h in (reader.fieldnames or [])]
+        if nombre_archivo.endswith('.xlsx'):
+            headers, filas = _filas_excel(archivo)
+        elif nombre_archivo.endswith('.csv'):
+            headers, filas = _filas_csv(archivo)
+        elif nombre_archivo.endswith('.xls'):
+            raise ArchivoInvalido('Ese es el formato viejo de Excel (.xls). Ábrelo y guárdalo como .xlsx.')
+        else:
+            raise ArchivoInvalido('El archivo debe ser de Excel (.xlsx) o CSV.')
+    except ArchivoInvalido as e:
+        messages.error(request, str(e))
+        return render(request, 'clientes/carga_masiva.html', {'titulo': titulo})
 
     if 'nombre' not in headers:
-        messages.error(request, 'El archivo no tiene la columna requerida "nombre".')
+        messages.error(request, 'El archivo no tiene la columna requerida "Nombre". Usa la plantilla de Excel.')
         return render(request, 'clientes/carga_masiva.html', {'titulo': titulo})
 
     def col(row, *nombres):
@@ -157,17 +289,15 @@ def carga_masiva(request):
     resultados = []
     creados = omitidos = errores = 0
 
-    for i, raw_row in enumerate(reader, start=2):
-        row = {k.strip().lower(): v for k, v in raw_row.items()}
-
+    for i, row in filas:
         nombre_raw = col(row, 'nombre')
-        apellido = col(row, 'apellido')
+        apellido = col(row, 'apellido', 'apellidos')
         if not apellido and ' ' in nombre_raw:
             partes = nombre_raw.rsplit(' ', 1)
             nombre_raw, apellido = partes[0].strip(), partes[1].strip()
 
-        email = col(row, 'correo', 'email')
-        telefono = col(row, 'telefono', 'teléfono')
+        email = col(row, 'correo', 'email', 'correo_electronico')
+        telefono = col(row, 'telefono', 'celular')
         frecuente = _parse_bool_csv(col(row, 'viajero_frecuente', 'frecuente'))
 
         fila = {'fila': i, 'nombre': f'{nombre_raw} {apellido}'.strip(), 'email': email}

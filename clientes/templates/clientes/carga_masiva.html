@@ -11,25 +11,29 @@
         <h5 class="mb-0"><i class="bi bi-upload me-2"></i>{{ titulo }}</h5>
       </div>
       <div class="card-body">
-        <p class="text-muted small mb-3">
-          Sube un archivo <strong>CSV</strong> con las siguientes columnas (la primera fila debe ser el encabezado):
-        </p>
-        <div class="bg-light rounded p-2 mb-3 font-monospace small">
-          nombre,apellido,correo,telefono,viajero_frecuente<br>
-          Juan,García,juan@ejemplo.com,555-1234,si<br>
-          María López,,maria@ejemplo.com,555-5678,no
-        </div>
+        <ol class="mb-3">
+          <li class="mb-2">
+            Descarga la plantilla y compártela para que la llenen:
+            <div class="mt-2">
+              <a href="{% url 'clientes:plantilla_clientes' %}" class="btn btn-success btn-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i>Descargar plantilla Excel
+              </a>
+            </div>
+          </li>
+          <li>Cuando te la regresen llena, súbela aquí.</li>
+        </ol>
         <ul class="small text-muted mb-3">
-          <li>Solo <strong>nombre</strong> es obligatorio; correo y teléfono son opcionales.</li>
-          <li><strong>apellido</strong> es opcional; si se omite la columna, se toma la última palabra del nombre.</li>
-          <li><strong>viajero_frecuente</strong>: acepta <code>si</code>, <code>sí</code>, <code>1</code>, <code>true</code>. Cualquier otro valor se toma como No.</li>
+          <li>Columnas: <strong>Nombre</strong>, Apellido, Correo, Teléfono y Viajero frecuente (Sí/No). Solo <strong>Nombre</strong> es obligatorio.</li>
+          <li>Si el apellido está vacío, se toma la última palabra del nombre.</li>
           <li>Los registros con correo duplicado se omiten sin sobrescribir.</li>
+          <li>También se acepta un archivo CSV con los mismos encabezados.</li>
         </ul>
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           <div class="mb-3">
-            <label class="form-label fw-semibold" for="archivo">Archivo CSV</label>
-            <input type="file" class="form-control" id="archivo" name="archivo" accept=".csv,text/csv" required>
+            <label class="form-label fw-semibold" for="archivo">Archivo de Excel (.xlsx) o CSV</label>
+            <input type="file" class="form-control" id="archivo" name="archivo"
+                   accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
           </div>
           <button type="submit" class="btn btn-primary">
             <i class="bi bi-upload me-1"></i>Importar
