@@ -13,6 +13,7 @@ HORARIO = 'Lunes a viernes de 10:00 a 18:00 h'
 FACEBOOK = 'enjoyingmx'
 INSTAGRAM = 'enjoying.mexico'
 PAYPAL = 'paypal.me/enjoyingmx'
+GOOGLE_MAPS = 'https://maps.app.goo.gl/m7bMQa9fnG3hkeBWA'  # perfil con las reseñas
 
 TITULAR_CUENTAS = 'Adhara Jalpa Flores'
 

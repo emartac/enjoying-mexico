@@ -122,3 +122,9 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 # Copia oculta (CCO) de las confirmaciones y los pases de abordaje. Vacío = sin copia.
 EMAIL_COPIA_RESERVACIONES = config('EMAIL_COPIA_RESERVACIONES', default='reservaciones@enjoyingmexico.org')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Enjoying Mexico <noreply@enjoyingmexico.com>')
+
+# Reseñas de Google Maps en el sitio público (tours/resenas.py).
+# Sin clave, la sección de reseñas no aparece. El Place ID se obtiene con:
+#   python manage.py buscar_place_id "Enjoying México Valladolid 50 Roma Norte"
+GOOGLE_PLACES_API_KEY = config('GOOGLE_PLACES_API_KEY', default='')
+GOOGLE_PLACE_ID = config('GOOGLE_PLACE_ID', default='')

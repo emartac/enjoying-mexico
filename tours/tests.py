@@ -165,3 +165,60 @@ class PDFYCarruselTests(TestCase):
         resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b'%PDF'))
+
+
+class ResenasGoogleTests(TestCase):
+    RESPUESTA = {
+        'rating': 4.9, 'userRatingCount': 213,
+        'reviews': [
+            {'rating': 5, 'text': {'text': '¡Excelente viaje a Valquirico!'}, 'relativePublishTimeDescription': 'hace 2 semanas',
+             'authorAttribution': {'displayName': 'Ana P.', 'uri': 'https://maps.google.com/ana', 'photoUri': 'https://lh3/ana.jpg'}},
+            {'rating': 4, 'text': {'text': 'Muy bien, pero el camión llegó tarde.'},
+             'authorAttribution': {'displayName': 'Beto'}},
+            {'rating': 5, 'authorAttribution': {'displayName': 'Sin texto'}},
+        ],
+    }
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        crear_tour('Bernal', [HOY + datetime.timedelta(days=5)])
+
+    def _respuesta_google(self, datos):
+        import io
+        import json
+        from unittest import mock
+        respuesta = mock.MagicMock()
+        respuesta.__enter__.return_value = io.BytesIO(json.dumps(datos).encode())
+        return mock.patch('tours.resenas.urllib.request.urlopen', return_value=respuesta)
+
+    def test_sin_clave_no_hay_seccion_ni_consulta(self):
+        from unittest import mock
+        with self.settings(GOOGLE_PLACES_API_KEY='', GOOGLE_PLACE_ID=''), \
+                mock.patch('tours.resenas.urllib.request.urlopen') as urlopen:
+            resp = self.client.get(reverse('tours:index'))
+        urlopen.assert_not_called()
+        self.assertIsNone(resp.context['resenas'])
+        self.assertNotContains(resp, 'pasarela-resenas')
+
+    def test_muestra_solo_las_de_5_estrellas_y_consulta_una_vez(self):
+        with self.settings(GOOGLE_PLACES_API_KEY='clave', GOOGLE_PLACE_ID='ChIJ123'), \
+                self._respuesta_google(self.RESPUESTA) as urlopen:
+            resp = self.client.get(reverse('tours:index'))
+            self.client.get(reverse('tours:index'))
+        self.assertEqual(urlopen.call_count, 1)  # la segunda vez sale de la caché
+        resenas = resp.context['resenas']
+        self.assertEqual([r['autor'] for r in resenas['resenas']], ['Ana P.'])
+        self.assertEqual((resenas['calificacion'], resenas['total']), (4.9, 213))
+        self.assertContains(resp, '¡Excelente viaje a Valquirico!')
+        self.assertNotContains(resp, 'el camión llegó tarde')
+        self.assertContains(resp, 'maps.app.goo.gl/m7bMQa9fnG3hkeBWA')
+
+    def test_si_google_falla_la_portada_sigue_funcionando(self):
+        import urllib.error
+        from unittest import mock
+        with self.settings(GOOGLE_PLACES_API_KEY='clave', GOOGLE_PLACE_ID='ChIJ123'), \
+                mock.patch('tours.resenas.urllib.request.urlopen', side_effect=urllib.error.URLError('sin red')):
+            resp = self.client.get(reverse('tours:index'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.context['resenas'])

@@ -63,6 +63,8 @@ class IndexView(ListView):
             for s in tour.salidas:
                 salidas.setdefault(s.lower(), s)
             tour.claves_salida = '|'.join(s.lower() for s in tour.salidas)
+        from .resenas import obtener_resenas
+        ctx['resenas'] = obtener_resenas()
         ctx['filtro_meses'] = list(meses.items())
         ctx['filtro_salidas'] = (list(salidas.items())
                                  if 1 < len(salidas) <= self.MAX_FILTRO_SALIDAS else [])

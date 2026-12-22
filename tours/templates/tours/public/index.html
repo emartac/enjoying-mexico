@@ -58,6 +58,25 @@
   .em-paso h3 { font-size: 1.1rem; }
   .em-paso p { color: var(--em-gris); font-size: .92rem; }
 
+  /* Reseñas de Google */
+  .em-resenas-resumen { display: inline-flex; align-items: center; gap: .6rem; background: #fff; border: 1px solid var(--em-borde);
+                        border-radius: 999px; padding: .45rem 1.1rem; }
+  .em-estrellas { color: #FBBC04; letter-spacing: .05em; }
+  .em-pasarela { display: flex; gap: 1.25rem; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+                 padding: .5rem .25rem 1rem; scrollbar-width: none; }
+  .em-pasarela::-webkit-scrollbar { display: none; }
+  .em-resena { flex: 0 0 min(340px, 85%); scroll-snap-align: start; background: #fff; border: 1px solid var(--em-borde);
+               border-radius: var(--em-radio); padding: 1.4rem; display: flex; flex-direction: column; gap: .8rem; }
+  .em-resena-texto { color: #4a4350; font-size: .95rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 6;
+                     -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
+  .em-resena-autor { display: flex; align-items: center; gap: .7rem; margin-top: auto; }
+  .em-resena-autor img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+  .em-resena-inicial { width: 40px; height: 40px; border-radius: 50%; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro);
+                       display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .em-pasarela-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--em-borde); background: #fff; color: var(--em-tinta); }
+  .em-pasarela-btn:hover { background: var(--em-rosa); border-color: var(--em-rosa); color: #fff; }
+  .em-google { font-weight: 700; letter-spacing: -.02em; }
+
   /* Preguntas */
   .em-faq .accordion-item { border: 1px solid var(--em-borde); border-radius: 12px !important; margin-bottom: .75rem; overflow: hidden; }
   .em-faq .accordion-button { font-weight: 600; }
@@ -240,6 +259,54 @@
   </div>
 </section>
 
+{# ── Reseñas de Google (solo si hay clave configurada y reseñas de 5 estrellas) ── #}
+{% if resenas %}
+<section class="em-seccion" id="resenas">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+      <div>
+        <div class="em-ceja">lo que dicen nuestros viajeros</div>
+        <h2 class="em-titulo-seccion mb-2">Reseñas de 5 estrellas</h2>
+        {% if resenas.calificacion %}
+        <a class="em-resenas-resumen text-decoration-none text-reset" href="{{ resenas.url }}" target="_blank" rel="noopener">
+          <span class="em-google"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC04">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>
+          <strong>{{ resenas.calificacion|floatformat:1 }}</strong>
+          <span class="em-estrellas" aria-hidden="true">★★★★★</span>
+          {% if resenas.total %}<span class="text-muted small">{{ resenas.total }} reseñas</span>{% endif %}
+        </a>
+        {% endif %}
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="em-pasarela-btn" data-pasarela="-1" aria-label="Reseña anterior"><i class="bi bi-chevron-left"></i></button>
+        <button type="button" class="em-pasarela-btn" data-pasarela="1" aria-label="Reseña siguiente"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </div>
+
+    <div class="em-pasarela" id="pasarela-resenas" tabindex="0" aria-label="Reseñas de Google">
+      {% for r in resenas.resenas %}
+      <article class="em-resena">
+        <div class="em-estrellas" aria-label="5 de 5 estrellas">★★★★★</div>
+        <p class="em-resena-texto">{{ r.texto }}</p>
+        {% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener" class="small">Leer en Google</a>{% endif %}
+        <div class="em-resena-autor">
+          {% if r.foto %}<img src="{{ r.foto }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="em-resena-inicial">{{ r.autor|first|upper }}</span>{% endif %}
+          <div class="small">
+            {% if r.autor_url %}<a href="{{ r.autor_url }}" target="_blank" rel="noopener" class="fw-semibold text-reset text-decoration-none">{{ r.autor }}</a>{% else %}<span class="fw-semibold">{{ r.autor }}</span>{% endif %}
+            {% if r.cuando %}<div class="text-muted">{{ r.cuando }}</div>{% endif %}
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+      <span class="small text-muted">Reseñas de Google</span>
+      <a href="{{ resenas.url }}" class="btn em-btn-contorno" target="_blank" rel="noopener"><i class="bi bi-google me-1"></i>Ver todas en Google Maps</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {# ── Preguntas frecuentes ── #}
 <section class="em-seccion" id="preguntas">
   <div class="container" style="max-width: 860px;">
@@ -344,6 +411,30 @@
       elegir(grupo, grupo.querySelector('[data-valor=""]'));
     });
   });
+})();
+</script>
+<script>
+// Pasarela de reseñas: flechas y avance automático (se detiene al pasar el mouse o tocarla)
+(function () {
+  const pasarela = document.getElementById('pasarela-resenas');
+  if (!pasarela) return;
+  const paso = function () {
+    const tarjeta = pasarela.querySelector('.em-resena');
+    return tarjeta ? tarjeta.offsetWidth + 20 : 300;
+  };
+  function mover(direccion) {
+    const alFinal = pasarela.scrollLeft + pasarela.clientWidth >= pasarela.scrollWidth - 5;
+    if (direccion > 0 && alFinal) pasarela.scrollTo({ left: 0 });
+    else pasarela.scrollBy({ left: direccion * paso() });
+  }
+  document.querySelectorAll('[data-pasarela]').forEach(function (b) {
+    b.addEventListener('click', function () { mover(Number(b.dataset.pasarela)); });
+  });
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let pausa = false;
+  ['mouseenter', 'touchstart', 'focusin'].forEach(function (e) { pasarela.addEventListener(e, function () { pausa = true; }); });
+  ['mouseleave', 'focusout'].forEach(function (e) { pasarela.addEventListener(e, function () { pausa = false; }); });
+  setInterval(function () { if (!pausa && !document.hidden) mover(1); }, 6000);
 })();
 </script>
 {% endblock %}
