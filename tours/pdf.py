@@ -6,6 +6,7 @@ fotos, qué incluye y puntos de salida, precios (por habitación, anticipo, mese
 y cuentas) y un cierre con códigos QR para apartar por WhatsApp o ver el tour.
 """
 import datetime
+import math
 import urllib.parse
 from decimal import Decimal
 from io import BytesIO
@@ -320,13 +321,25 @@ class PDFTour(FPDF):
             self.rect(x + lado * .2, y + lado * .2, lado * .6, lado * .6, 'D', round_corners=True, corner_radius=lado * .17)
             self.ellipse(x + lado * .36, y + lado * .36, lado * .28, lado * .28, 'D')
         elif tipo == 'whatsapp':
+            # Círculo verde, globo de diálogo blanco con su colita y el auricular adentro
             self.set_fill_color(*WHATSAPP)
             self.ellipse(x, y, lado, lado, 'F')
-            self.polygon([(x + lado * .1, y + lado * 1.02), (x + lado * .2, y + lado * .64),
-                          (x + lado * .42, y + lado * .88)], style='F')
+            cx, cy = x + lado / 2, y + lado / 2
             self.set_draw_color(*BLANCO)
-            self.set_line_width(.9)
-            self.ellipse(x + lado * .22, y + lado * .22, lado * .56, lado * .56, 'D')
+            self.set_fill_color(*BLANCO)
+            self.set_line_width(lado * .075)
+            self.ellipse(cx - lado * .3, cy - lado * .3, lado * .6, lado * .6, 'D')
+            self.polygon([(cx - lado * .24, cy + lado * .13), (cx - lado * .34, cy + lado * .34),
+                          (cx - lado * .11, cy + lado * .27)], style='F')
+            # Auricular: un arco grueso (de arriba a la izquierda a abajo a la derecha) con sus extremos
+            ax, ay, r, grosor = cx + lado * .03, cy - lado * .03, lado * .12, lado * .06
+            angulos = [math.radians(70 + i * 130 / 12) for i in range(13)]
+            exterior = [(ax + (r + grosor / 2) * math.cos(t), ay + (r + grosor / 2) * math.sin(t)) for t in angulos]
+            interior = [(ax + (r - grosor / 2) * math.cos(t), ay + (r - grosor / 2) * math.sin(t)) for t in angulos]
+            self.polygon(exterior + interior[::-1], style='F')
+            for t in (angulos[0], angulos[-1]):
+                ex, ey, er = ax + r * math.cos(t), ay + r * math.sin(t), lado * .055
+                self.ellipse(ex - er, ey - er, 2 * er, 2 * er, 'F')
         else:
             self.set_fill_color(*ROSA)
             self.ellipse(x + lado * .15, y, lado * .7, lado * .7, 'F')
@@ -564,10 +577,22 @@ class PDFTour(FPDF):
             self.cell(ancho - 6, 9, foto.texto, align='C')
 
     def galeria(self, fotos, y):
-        """Fotos que sobran del itinerario, en dos columnas con su texto."""
-        ancho = (CONTENIDO - 6) / 2
-        alto = ancho * .66
-        if y + 12 + alto > LIMITE:
+        """Fotos que sobran del itinerario, repartidas a todo lo ancho para que no quede un hueco:
+        una sola foto va como franja panorámica, tres van en una fila de tres y el resto en
+        pares (si sobra una al final, también va panorámica)."""
+        separacion = 6
+        if len(fotos) == 3:
+            filas = [fotos]
+        else:
+            filas = [fotos[i:i + 2] for i in range(0, len(fotos), 2)]
+
+        def medidas(fila):
+            ancho = (CONTENIDO - separacion * (len(fila) - 1)) / len(fila)
+            alto = CONTENIDO * .4 if len(fila) == 1 else ancho * (.66 if len(fila) == 2 else .8)
+            return ancho, alto
+
+        y += 4
+        if y + 12 + medidas(filas[0])[1] > LIMITE:
             y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
         else:
             self.set_font('Poppins', 'B', 14)
@@ -575,12 +600,13 @@ class PDFTour(FPDF):
             self.set_xy(MARGEN, y)
             self.cell(CONTENIDO, 8, 'Momentos del viaje')
             y += 11
-        for i in range(0, len(fotos), 2):
+        for fila in filas:
+            ancho, alto = medidas(fila)
             if y + alto > LIMITE:
                 y = self.nueva_pagina('Momentos del viaje', ceja='Vive')
-            for n, foto in enumerate(fotos[i:i + 2]):
-                self.foto_con_texto(foto, MARGEN + n * (ancho + 6), y, ancho, alto)
-            y += alto + 6
+            for n, foto in enumerate(fila):
+                self.foto_con_texto(foto, MARGEN + n * (ancho + separacion), y, ancho, alto)
+            y += alto + separacion
         return y
 
     # ── 4. Qué incluye y puntos de salida ───────────────────────────────────
