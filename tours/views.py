@@ -11,8 +11,8 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 from django.urls import reverse_lazy, reverse
 
 from . import empresa
-from .models import (MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion,
-                     dias_del_itinerario, renglones)
+from .models import (DURACIONES, MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion,
+                     clave_duracion, dias_del_itinerario, renglones)
 from .forms import TourForm
 
 
@@ -70,15 +70,13 @@ class IndexView(ListView):
                 .distinct()
                 .order_by('proxima_fecha'))
 
-    # Más puntos de salida distintos que esto y el filtro estorba más de lo que ayuda
-    MAX_FILTRO_SALIDAS = 8
     CHIPS_POR_TARJETA = 4
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         hoy = datetime.date.today()
         meses = OrderedDict()   # '2027-01' → 'Enero 2027', en orden de salida
-        salidas = OrderedDict()  # texto en minúsculas → texto como se escribió
+        duraciones = set()
         for tour in ctx['tours']:
             fechas = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
             tour.chips_fechas = fechas[:self.CHIPS_POR_TARJETA]
@@ -89,15 +87,16 @@ class IndexView(ListView):
                 meses.setdefault(clave, f'{MESES_ES[f.month - 1].capitalize()} {f.year}')
                 if clave not in tour.claves_mes:
                     tour.claves_mes.append(clave)
-            tour.salidas = [p['lugar'] for p in tour.puntos_salida]
-            for s in tour.salidas:
-                salidas.setdefault(s.lower(), s)
-            tour.claves_salida = '|'.join(s.lower() for s in tour.salidas)
+            tour.salidas = [p['lugar'] for p in tour.puntos_salida]  # "Sale de ..." en la tarjeta
+            tour.clave_duracion = clave_duracion(tour.duracion)
+            if tour.clave_duracion:
+                duraciones.add(tour.clave_duracion)
         from .resenas import obtener_resenas
         ctx['resenas'] = obtener_resenas()
         ctx['filtro_meses'] = list(meses.items())
-        ctx['filtro_salidas'] = (list(salidas.items())
-                                 if 1 < len(salidas) <= self.MAX_FILTRO_SALIDAS else [])
+        # Solo las duraciones que hay; con una sola, el filtro no sirve
+        opciones = [(c, n) for c, n in DURACIONES if c in duraciones]
+        ctx['filtro_duraciones'] = opciones if len(opciones) > 1 else []
         return ctx
 
 

@@ -142,11 +142,11 @@
     </div>
 
     {% if tours %}
-    {% if filtro_meses|length > 1 or filtro_salidas %}
+    {% if filtro_meses|length > 1 or filtro_duraciones %}
     <div class="em-filtros mb-4">
       <div class="row g-3">
         {% if filtro_meses|length > 1 %}
-        <div class="{% if filtro_salidas %}col-lg-6{% else %}col-12{% endif %}">
+        <div class="{% if filtro_duraciones %}col-lg-6{% else %}col-12{% endif %}">
           <div class="em-filtro-etiqueta mb-2"><i class="bi bi-calendar3 me-1"></i>Mes</div>
           <div class="em-filtro-chips" data-filtro="mes" role="group" aria-label="Filtrar por mes">
             <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todos</button>
@@ -156,13 +156,13 @@
           </div>
         </div>
         {% endif %}
-        {% if filtro_salidas %}
+        {% if filtro_duraciones %}
         <div class="{% if filtro_meses|length > 1 %}col-lg-6{% else %}col-12{% endif %}">
-          <div class="em-filtro-etiqueta mb-2"><i class="bi bi-geo-alt me-1"></i>Salida desde</div>
-          <div class="em-filtro-chips" data-filtro="salida" role="group" aria-label="Filtrar por punto de salida">
+          <div class="em-filtro-etiqueta mb-2"><i class="bi bi-hourglass-split me-1"></i>Duración</div>
+          <div class="em-filtro-chips" data-filtro="duracion" role="group" aria-label="Filtrar por duración">
             <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todas</button>
-            {% for clave, nombre in filtro_salidas %}
-            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre|capfirst }}</button>
+            {% for clave, nombre in filtro_duraciones %}
+            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre }}</button>
             {% endfor %}
           </div>
         </div>
@@ -173,7 +173,7 @@
 
     <div class="row g-4" id="lista-tours">
       {% for tour in tours %}
-      <div class="col-sm-6 col-lg-4 col-xl-3 em-tour-col" data-meses="{{ tour.claves_mes|join:' ' }}" data-salidas="{{ tour.claves_salida }}">
+      <div class="col-sm-6 col-lg-4 col-xl-3 em-tour-col" data-meses="{{ tour.claves_mes|join:' ' }}" data-duracion="{{ tour.clave_duracion }}">
         <article class="em-tour">
           <a class="em-tour-portada" href="{% url 'tours:detalle' tour.slug %}" aria-label="Ver detalles de {{ tour.titulo }}">
             {% if tour.duracion %}<span class="em-tour-duracion"><i class="bi bi-clock me-1"></i>{{ tour.duracion }}</span>{% endif %}
@@ -369,7 +369,7 @@
 (function () {
   const columnas = document.querySelectorAll('.em-tour-col');
   if (!columnas.length) return;
-  const filtros = { mes: '', salida: '' };
+  const filtros = { mes: '', duracion: '' };
   const num = document.getElementById('num-tours');
   const numTexto = document.getElementById('num-tours-texto');
   const vacio = document.getElementById('sin-resultados');
@@ -378,9 +378,8 @@
     let visibles = 0;
     columnas.forEach(function (col) {
       const meses = col.dataset.meses.split(' ');
-      const salidas = col.dataset.salidas.split('|');
       const ok = (!filtros.mes || meses.includes(filtros.mes)) &&
-                 (!filtros.salida || salidas.includes(filtros.salida));
+                 (!filtros.duracion || col.dataset.duracion === filtros.duracion);
       col.classList.toggle('d-none', !ok);
       if (ok) visibles++;
     });

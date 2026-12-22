@@ -33,6 +33,32 @@ def separar_punto_salida(linea):
     lugar = re.sub(r'\s+a\s+las?\s*$', '', lugar.strip(_SEPARADORES), flags=re.I)
     return ' '.join(lugar.split()).strip(_SEPARADORES), hora
 
+# Duración escrita a mano ("1 Día", "4 días / 3 noches", "Fin de semana: 2 noches") → número de días
+_DIAS = re.compile(r'(\d+)\s*d[ií]as?', re.I)
+_NOCHES = re.compile(r'(\d+)\s*noches?', re.I)
+
+DURACIONES = [  # (clave, nombre para el filtro de la portada)
+    ('un-dia', 'Un día'),
+    ('fin-de-semana', 'Fin de semana (2 o 3 días)'),
+    ('varios-dias', 'Varios días (4 o más)'),
+]
+
+
+def dias_de_duracion(texto):
+    """Días que dura el viaje según el texto de "Duración", o None si no se entiende."""
+    m = _DIAS.search(texto or '')
+    if m:
+        return int(m.group(1))
+    m = _NOCHES.search(texto or '')
+    return int(m.group(1)) + 1 if m else None
+
+
+def clave_duracion(texto):
+    dias = dias_de_duracion(texto)
+    if dias is None:
+        return ''
+    return 'un-dia' if dias <= 1 else 'fin-de-semana' if dias <= 3 else 'varios-dias'
+
 
 def renglones(texto):
     """Un elemento por renglón, sin vacíos y empezando con mayúscula."""

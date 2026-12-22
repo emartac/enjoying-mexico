@@ -46,17 +46,36 @@ class SitioPublicoTests(TestCase):
         self.assertContains(resp, 'Frecuente $1,199.00')
         self.assertContains(resp, 'id="preguntas"')
 
-    def test_filtros_de_mes_y_salida(self):
+    def test_filtros_de_mes_y_duracion(self):
         resp = self.client.get(reverse('tours:index'))
         mes_10 = f'{self.en_10.year}-{self.en_10.month:02d}'
         mes_45 = f'{self.en_45.year}-{self.en_45.month:02d}'
         claves_mes = [c for c, _ in resp.context['filtro_meses']]
         self.assertEqual(claves_mes, list(dict.fromkeys([mes_10, mes_45])))
-        self.assertEqual(resp.context['filtro_salidas'],
-                         [('metro chabacano', 'Metro Chabacano'), ('auditorio nacional', 'Auditorio Nacional')])
         peña = resp.context['tours'][0]
         self.assertEqual(peña.chips_fechas, [self.en_10, self.en_45])
-        self.assertEqual(peña.claves_salida, 'metro chabacano|auditorio nacional')
+        # Todos son de un día: el filtro de duración no aparece, y el de salida ya no existe
+        self.assertEqual(resp.context['filtro_duraciones'], [])
+        self.assertNotContains(resp, 'data-filtro="salida"')
+        self.assertNotContains(resp, 'data-filtro="duracion"')
+
+        crear_tour('Chiapas', [self.en_45], duracion='4 días / 3 noches')
+        crear_tour('Guanajuato', [self.en_45], duracion='Fin de semana, 2 noches')
+        resp = self.client.get(reverse('tours:index'))
+        self.assertEqual([c for c, _ in resp.context['filtro_duraciones']], ['un-dia', 'fin-de-semana', 'varios-dias'])
+        self.assertContains(resp, 'data-filtro="duracion"')
+        self.assertContains(resp, 'data-duracion="varios-dias"')
+
+    def test_duracion_desde_el_texto(self):
+        from .models import clave_duracion, dias_de_duracion
+        casos = {'1 Día': 1, '1 dia': 1, '2 Días / 1 Noche': 2, '4 días/3 noches': 4, '3 noches': 4,
+                 'Fin de semana': None, '': None}
+        for texto, dias in casos.items():
+            self.assertEqual(dias_de_duracion(texto), dias, texto)
+        self.assertEqual(clave_duracion('1 Día'), 'un-dia')
+        self.assertEqual(clave_duracion('3 días'), 'fin-de-semana')
+        self.assertEqual(clave_duracion('5 días'), 'varios-dias')
+        self.assertEqual(clave_duracion('Todo el día'), '')
 
     def test_portada_sin_tours(self):
         Tour.objects.all().delete()
