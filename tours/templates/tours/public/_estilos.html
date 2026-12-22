@@ -1,0 +1,77 @@
+<style>
+  :root {
+    --em-rosa: #C94488;
+    --em-rosa-oscuro: #A8336F;
+    --em-rosa-claro: #FBEAF2;
+    --em-naranja: #F2911F;
+    --em-verde: #30AB0F;
+    --em-whatsapp: #25D366;
+    --em-tinta: #2B2230;
+    --em-gris: #6B6470;
+    --em-crema: #FFF9F4;
+    --em-borde: #EEE5E9;
+    --em-radio: 16px;
+  }
+  body { font-family: 'Poppins', system-ui, sans-serif; color: var(--em-tinta); background: #fff; }
+  h1, h2, h3, h4, h5 { font-weight: 700; letter-spacing: -.01em; }
+  a { color: var(--em-rosa); }
+  a:hover { color: var(--em-rosa-oscuro); }
+  .em-script { font-family: 'Caveat', cursive; font-weight: 700; }
+  .em-ceja { font-family: 'Caveat', cursive; font-size: 1.6rem; color: var(--em-rosa); line-height: 1; margin-bottom: .35rem; }
+  .em-seccion { padding: 4.5rem 0; }
+  .em-seccion-crema { background: var(--em-crema); }
+  .em-titulo-seccion { font-size: clamp(1.6rem, 3vw, 2.25rem); margin-bottom: .5rem; }
+  .em-subtitulo { color: var(--em-gris); max-width: 40rem; }
+
+  /* Botones */
+  .em-btn-primario { background: var(--em-rosa); border: 0; color: #fff; font-weight: 600; border-radius: 999px; padding: .6rem 1.3rem; }
+  .em-btn-primario:hover, .em-btn-primario:focus { background: var(--em-rosa-oscuro); color: #fff; }
+  .em-btn-claro { background: rgba(255,255,255,.15); border: 2px solid #fff; color: #fff; font-weight: 600; border-radius: 999px; padding: .55rem 1.3rem; backdrop-filter: blur(4px); }
+  .em-btn-claro:hover { background: #fff; color: var(--em-tinta); }
+  .em-btn-contorno { border: 2px solid var(--em-rosa); color: var(--em-rosa); font-weight: 600; border-radius: 999px; padding: .5rem 1.1rem; background: transparent; }
+  .em-btn-contorno:hover { background: var(--em-rosa); color: #fff; }
+  .em-btn-whatsapp { background: var(--em-whatsapp); border: 0; color: #fff; font-weight: 600; border-radius: 999px; padding: .6rem 1.3rem; }
+  .em-btn-whatsapp:hover { background: #1EBE5A; color: #fff; }
+
+  /* Navegación */
+  .em-nav { background: rgba(255,255,255,.96); backdrop-filter: blur(8px); box-shadow: 0 1px 0 var(--em-borde); }
+  .em-logo { height: 44px; width: auto; }
+  .em-nav .nav-link { color: var(--em-tinta); font-weight: 500; font-size: .95rem; }
+  .em-nav .nav-link:hover { color: var(--em-rosa); }
+
+  /* Chips */
+  .em-chip { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--em-borde); background: #fff;
+             color: var(--em-tinta); border-radius: 999px; padding: .3rem .85rem; font-size: .85rem; font-weight: 500;
+             white-space: nowrap; cursor: pointer; transition: all .15s; }
+  .em-chip:hover { border-color: var(--em-rosa); color: var(--em-rosa); }
+  .em-chip.activo { background: var(--em-rosa); border-color: var(--em-rosa); color: #fff; }
+  .em-chip-fecha { background: var(--em-rosa-claro); border: 0; color: var(--em-rosa-oscuro); font-weight: 600;
+                   font-size: .78rem; padding: .2rem .6rem; border-radius: 8px; cursor: default; }
+  .em-chip-fecha:hover { color: var(--em-rosa-oscuro); }
+
+  /* Pie */
+  .em-footer { background: var(--em-tinta); color: rgba(255,255,255,.8); padding: 3.5rem 0 1.5rem; }
+  .em-footer a { color: rgba(255,255,255,.85); text-decoration: none; }
+  .em-footer a:hover { color: #fff; }
+  .em-footer-logo { height: 56px; width: auto; }
+  .em-footer-titulo { color: #fff; font-weight: 600; margin-bottom: 1rem; }
+  .em-footer-lista li { margin-bottom: .55rem; display: flex; gap: .6rem; }
+  .em-footer-lista i { color: var(--em-rosa); }
+  .em-social { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1); display: inline-flex;
+               align-items: center; justify-content: center; font-size: 1.05rem; }
+  .em-social:hover { background: var(--em-rosa); }
+  .em-sellos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.5rem;
+               margin: 2.5rem 0 1.5rem; padding: 1.25rem; background: #fff; border-radius: var(--em-radio); }
+  .em-sellos img { height: 48px; width: auto; }
+  .em-footer-pie { border-top: 1px solid rgba(255,255,255,.12); padding-top: 1.25rem; font-size: .8rem; text-align: center; }
+
+  /* WhatsApp flotante */
+  .em-whatsapp-flotante { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 1040; width: 58px; height: 58px;
+                          border-radius: 50%; background: var(--em-whatsapp); color: #fff; font-size: 1.8rem;
+                          display: flex; align-items: center; justify-content: center;
+                          box-shadow: 0 6px 18px rgba(0,0,0,.25); transition: transform .15s; }
+  .em-whatsapp-flotante:hover { color: #fff; transform: scale(1.07); }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+</style>

@@ -1,177 +1,213 @@
 {% extends 'tours/public/base_publica.html' %}
+{% load formato %}
 {% block titulo %}{{ tour.titulo }} | Enjoying México{% endblock %}
+{% block descripcion %}{{ tour.titulo_descripcion }}. {{ tour.descripcion|truncatechars:140 }}{% endblock %}
+{% block og_titulo %}{{ tour.titulo }} | Enjoying México{% endblock %}
 {% block og_image %}{{ tour.imagen_principal.url }}{% endblock %}
 
+{% block extra_head %}
+<style>
+  .em-detalle-hero { position: relative; min-height: 420px; display: flex; align-items: flex-end; color: #fff; overflow: hidden; }
+  .em-detalle-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .em-detalle-hero::before { content: ''; position: absolute; inset: 0; z-index: 1;
+                             background: linear-gradient(to top, rgba(43,34,48,.88) 0%, rgba(43,34,48,.35) 55%, rgba(43,34,48,.05) 100%); }
+  .em-detalle-hero .container { position: relative; z-index: 2; }
+  .em-detalle-hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.08; }
+  .em-migas a { color: rgba(255,255,255,.8); text-decoration: none; }
+  .em-migas a:hover { color: #fff; }
+  .em-hero-dato { display: inline-flex; align-items: center; gap: .4rem; background: rgba(255,255,255,.16);
+                  backdrop-filter: blur(4px); border-radius: 999px; padding: .35rem .9rem; font-size: .9rem; }
+
+  .em-bloque { margin-bottom: 2.75rem; }
+  .em-bloque h2 { font-size: 1.45rem; margin-bottom: 1rem; }
+  .em-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+  .em-dato { background: var(--em-crema); border-radius: 12px; padding: .9rem 1rem; }
+  .em-dato .etiqueta { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--em-gris); }
+  .em-dato .valor { font-weight: 600; }
+  .em-dato i { color: var(--em-rosa); }
+
+  .em-lista-check { list-style: none; padding: 0; margin: 0; }
+  .em-lista-check li { display: flex; gap: .6rem; padding: .4rem 0; }
+  .em-lista-check li::before { font-family: 'bootstrap-icons'; content: '\F26E'; color: var(--em-verde); font-size: 1.1rem; line-height: 1.4; }
+  .em-lista-no li::before { content: '\F62A'; color: #C0392B; }
+
+  .em-itinerario { position: relative; padding-left: 2rem; }
+  .em-itinerario::before { content: ''; position: absolute; left: .7rem; top: .4rem; bottom: .4rem; width: 2px; background: var(--em-borde); }
+  .em-dia { position: relative; margin-bottom: 1.5rem; }
+  .em-dia::before { content: ''; position: absolute; left: -1.62rem; top: .3rem; width: 14px; height: 14px; border-radius: 50%;
+                    background: var(--em-rosa); box-shadow: 0 0 0 4px var(--em-rosa-claro); }
+  .em-dia h3 { font-size: 1.05rem; margin-bottom: .4rem; }
+  .em-dia ul { color: var(--em-gris); padding-left: 1.1rem; margin: 0; }
+
+  .em-galeria .carousel-item img { aspect-ratio: 16 / 10; object-fit: cover; width: 100%; border-radius: var(--em-radio); }
+
+  .em-reserva { border: 1px solid var(--em-borde); border-radius: 20px; padding: 1.5rem; background: #fff;
+                box-shadow: 0 14px 40px rgba(43,34,48,.08); }
+  @media (min-width: 992px) { .em-reserva { position: sticky; top: 96px; } }
+  .em-reserva .monto { font-size: 2rem; font-weight: 700; line-height: 1; }
+  .em-precio-frecuente { background: #EEF8EA; color: #22780A; border-radius: 10px; padding: .55rem .8rem; font-size: .9rem; }
+  .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
+  .em-meses table { font-size: .88rem; }
+</style>
+{% endblock %}
+
 {% block contenido %}
-<div class="portada portadaviaje">
-  <img src="{{ tour.imagen_principal.url }}" class="img-fluid" style="object-position: 50% 50% !important;">
-  <div class="portada1">
-    <h1><p>{{ tour.titulo }}</p></h1>
-    <img src="/img/logoborde.png" alt="" style="max-width:200px;width:30%;">
-  </div>
-</div>
-
-<div class="separador" style="margin-top:20px;"><img src="/img/separador2.jpg" class="img-fluid" alt=""></div>
-
-<div class="container-fluid">
-  <div class="viaja">
-    <div class="row">
-      <div class="col-lg-6 col-md-6 col-sm-12 col-12">
-        <div class="viaja1">
-          <div style="text-align:center;">
-            <h2>{{ tour.titulo }}</h2>
-            {% if tour.proximas_fechas %}
-            <h4 style="color:#62BF05;">
-              {% for fs in tour.proximas_fechas %}{{ fs.fecha|date:"d \d\e F"|upper }}{% if not forloop.last %} / {% endif %}{% endfor %}
-            </h4>
-            {% endif %}
-            <div class="borderosa"></div><br>
-          </div>
-          <div>
-            <p><b>Duración:</b> {{ tour.duracion }}</p>
-            <p><b>Salidas:</b></p>
-            <ul>
-              {% for fs in tour.proximas_fechas %}
-              <li>{{ fs.fecha|date:"l d \d\e F" }}</li>
-              {% endfor %}
-            </ul>
-            <p><b>Inicio de Registro:</b> {{ tour.inicio_registro }}</p>
-            <p><b>Salida:</b> {{ tour.hora_salida }}</p>
-            <p><b>Regreso:</b> {{ tour.hora_regreso }}</p>
-            <p><b>Lugar de Salida:</b></p>
-            <ul>
-              {% for lugar in lugares_salida %}
-              <li>{{ lugar }}</li>
-              {% endfor %}
-            </ul>
-          </div>
-        </div>
-      </div>
-      <div class="col-lg-6 col-md-6 col-sm-12 col-12 pdf">
-        {% if tour.pdf_info %}
-        <a href="{{ tour.pdf_info.url }}" target="_blank" style="background-color:#E32842;"><p>Descarga Info PDF</p></a>
-        {% endif %}
-        <a href="https://wa.me/5215544652641?text=Hola!%20Me%20interesa%20el%20tour%20{{ tour.titulo|urlencode }}" target="_blank" style="background-color:#299F20;"><p>Envíanos un WhatsApp</p></a>
-        <a href="tel:+525555652641" target="_blank" style="background-color:#F2911F;"><p>Llámanos al (55) 44 65 26 41</p></a>
-      </div>
+<section class="em-detalle-hero">
+  <img src="{{ tour.imagen_principal.url }}" alt="{{ tour.titulo }}">
+  <div class="container pb-4 pt-5">
+    <nav aria-label="Ruta" class="em-migas small mb-2"><a href="/">Inicio</a> <span class="mx-1">›</span> <a href="/#tours">Tours</a></nav>
+    <h1 class="mb-3">{{ tour.titulo }}</h1>
+    <div class="d-flex flex-wrap gap-2">
+      {% if tour.duracion %}<span class="em-hero-dato"><i class="bi bi-clock"></i>{{ tour.duracion }}</span>{% endif %}
+      {% with primera=proximas.0 %}{% if primera %}<span class="em-hero-dato"><i class="bi bi-calendar-event"></i>Próxima salida: {{ primera|date:"j \d\e F" }}</span>{% endif %}{% endwith %}
+      {% if lugares_salida %}<span class="em-hero-dato"><i class="bi bi-geo-alt"></i>{{ lugares_salida.0 }}{% if lugares_salida|length > 1 %} y más{% endif %}</span>{% endif %}
     </div>
   </div>
-</div>
+</section>
 
-<div class="separador" style="margin-top:20px;"><img src="/img/separador2.jpg" class="img-fluid" alt=""></div>
+<div class="container py-5">
+  <div class="row g-5">
+    {# ── Contenido ── #}
+    <div class="col-lg-8">
 
-<div class="viaja2">
-  <h3>{{ tour.titulo_descripcion }}</h3>
-  <p>{{ tour.descripcion }}</p>
-</div>
+      <section class="em-bloque">
+        <div class="em-ceja">acerca del tour</div>
+        <h2>{{ tour.titulo_descripcion }}</h2>
+        <p class="text-secondary" style="white-space: pre-line;">{{ tour.descripcion }}</p>
+      </section>
 
-<img src="/img/fondoazul1.png" alt="" style="width:100%;">
-<div class="somos container-fluid" style="background-color:#F3F8F8;">
-  <div class="row">
-    <div class="col-lg-6 col-md-6 col-sm-12 col-12 experiencias">
-      <h5>Vive</h5>
-      <h3>Experiencias</h3>
+      <section class="em-bloque">
+        <h2>Datos del viaje</h2>
+        <div class="em-datos">
+          {% if tour.duracion %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-clock me-1"></i>Duración</div><div class="valor">{{ tour.duracion }}</div></div>{% endif %}
+          {% if tour.inicio_registro %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-person-check me-1"></i>Registro</div><div class="valor">{{ tour.inicio_registro }}</div></div>{% endif %}
+          {% if tour.hora_salida %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-bus-front me-1"></i>Salida</div><div class="valor">{{ tour.hora_salida }}</div></div>{% endif %}
+          {% if tour.hora_regreso %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-house-door me-1"></i>Regreso</div><div class="valor">{{ tour.hora_regreso }}</div></div>{% endif %}
+        </div>
+        {% if lugares_salida %}
+        <h3 class="h6 mt-4 mb-2"><i class="bi bi-geo-alt-fill me-1" style="color: var(--em-rosa);"></i>Puntos de salida</h3>
+        <ul class="em-lista-check">{% for lugar in lugares_salida %}<li>{{ lugar }}</li>{% endfor %}</ul>
+        {% endif %}
+      </section>
+
       {% if tour.carrusel.all %}
-      <div id="carruselTour" class="carousel slide" data-ride="carousel">
-        <ol class="carousel-indicators">
-          {% for img in tour.carrusel.all %}
-          <li data-target="#carruselTour" data-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active"{% endif %}></li>
-          {% endfor %}
-        </ol>
-        <div class="carousel-inner">
-          {% for img in tour.carrusel.all %}
-          <div class="carousel-item experiencias1 {% if forloop.first %}active{% endif %}">
-            <img class="img-fluid" src="{{ img.imagen.url }}" alt="{{ tour.titulo }}">
+      <section class="em-bloque">
+        <div class="em-ceja">vive</div>
+        <h2>Experiencias</h2>
+        <div id="galeria" class="carousel slide em-galeria" data-bs-ride="carousel">
+          <div class="carousel-indicators">
+            {% for img in tour.carrusel.all %}
+            <button type="button" data-bs-target="#galeria" data-bs-slide-to="{{ forloop.counter0 }}" {% if forloop.first %}class="active" aria-current="true"{% endif %} aria-label="Foto {{ forloop.counter }}"></button>
+            {% endfor %}
+          </div>
+          <div class="carousel-inner">
+            {% for img in tour.carrusel.all %}
+            <div class="carousel-item {% if forloop.first %}active{% endif %}">
+              <img src="{{ img.imagen.url }}" alt="{{ tour.titulo }}, foto {{ forloop.counter }}" loading="lazy">
+            </div>
+            {% endfor %}
+          </div>
+          <button class="carousel-control-prev" type="button" data-bs-target="#galeria" data-bs-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Anterior</span>
+          </button>
+          <button class="carousel-control-next" type="button" data-bs-target="#galeria" data-bs-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Siguiente</span>
+          </button>
+        </div>
+      </section>
+      {% endif %}
+
+      <section class="em-bloque">
+        <div class="row g-4">
+          <div class="{% if no_incluye_items %}col-md-6{% else %}col-12{% endif %}">
+            <h2>Incluye</h2>
+            <ul class="em-lista-check">{% for item in incluye_items %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% if no_incluye_items %}
+          <div class="col-md-6">
+            <h2>No incluye</h2>
+            <ul class="em-lista-check em-lista-no">{% for item in no_incluye_items %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+        </div>
+        {% if tour.imagen_incluye %}<img src="{{ tour.imagen_incluye.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
+      </section>
+
+      {% if tour.itinerario.all %}
+      <section class="em-bloque">
+        <div class="em-ceja">disfruta</div>
+        <h2>Itinerario</h2>
+        <div class="em-itinerario">
+          {% for dia in tour.itinerario.all %}
+          <div class="em-dia">
+            <h3>Día {{ dia.dia }}{% if dia.titulo %} · {{ dia.titulo }}{% endif %}</h3>
+            <ul>{% for act in dia.actividades.splitlines %}{% if act.strip %}<li>{{ act.strip }}</li>{% endif %}{% endfor %}</ul>
           </div>
           {% endfor %}
         </div>
-        <a class="carousel-control-prev" href="#carruselTour" role="button" data-slide="prev">
-          <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-        </a>
-        <a class="carousel-control-next" href="#carruselTour" role="button" data-slide="next">
-          <span class="carousel-control-next-icon" aria-hidden="true"></span>
-        </a>
-      </div>
-      {% else %}
-      <img src="{{ tour.imagen_principal.url }}" class="img-fluid" alt="{{ tour.titulo }}">
+        <p class="small text-muted mb-0">Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.</p>
+        {% if tour.imagen_itinerario %}<img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
+      </section>
       {% endif %}
+
+      <section class="em-bloque mb-0">
+        <div class="p-4 rounded-4" style="background: var(--em-crema);">
+          <h2 class="h5"><i class="bi bi-info-circle me-1" style="color: var(--em-rosa);"></i>Antes de apartar</h2>
+          <ul class="small text-secondary mb-2">
+            <li>Tu lugar queda apartado con el anticipo indicado y puedes liquidar hasta 7 días antes de la salida.</li>
+            <li>Al liquidar recibes tu pase de abordar por correo; preséntalo en digital con una identificación oficial.</li>
+            <li>Los asientos se eligen al abordar, por orden de llegada al punto de reunión.</li>
+          </ul>
+          <a href="/terminos.html" class="small">Ver términos y condiciones completos</a>
+        </div>
+      </section>
     </div>
-    <div class="col-lg-6 col-md-6 col-sm-12 col-12 costos">
-      <h4>Costos</h4>
-      <h3>Precios por persona</h3>
-      <div class="borderosa"></div>
-      <ul class="list-unstyled">
-        <li><b>Costo Normal: </b><span> ${{ tour.costo }}</span></li><hr>
+
+    {# ── Recuadro de reserva ── #}
+    <div class="col-lg-4">
+      <aside class="em-reserva" aria-label="Precio y reservación">
+        <div class="small text-muted">Desde</div>
+        <div class="d-flex align-items-baseline gap-2 mb-2">
+          <span class="monto">{{ tour.costo|dinero }}</span><span class="text-muted small">por persona</span>
+        </div>
         {% if tour.costo_frecuente %}
-        <li><b>Viajero Frecuente: </b><span>${{ tour.costo_frecuente }}</span></li><hr>
+        <div class="em-precio-frecuente mb-3"><i class="bi bi-star-fill me-1"></i>Viajero frecuente: <strong>{{ tour.costo_frecuente|dinero }}</strong></div>
         {% endif %}
-      </ul>
+
+        {% if proximas %}
+        <div class="fw-semibold text-uppercase text-muted mb-2" style="letter-spacing:.06em;font-size:.72rem;">Fechas de salida</div>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          {% for f in proximas %}<span class="em-chip em-chip-fecha">{{ f|date:"D j M" }}</span>{% endfor %}
+        </div>
+        {% else %}
+        <p class="small text-muted">Próximamente nuevas fechas.</p>
+        {% endif %}
+
+        <div class="d-grid gap-2 mb-3">
+          <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}" class="btn em-btn-whatsapp btn-lg" target="_blank" rel="noopener">
+            <i class="bi bi-whatsapp me-1"></i>Apartar por WhatsApp
+          </a>
+          <a href="tel:+525544652641" class="btn em-btn-contorno"><i class="bi bi-telephone me-1"></i>Llamar al 55 4465 2641</a>
+          {% if tour.pdf_info %}
+          <a href="{{ tour.pdf_info.url }}" class="btn btn-link text-decoration-none" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar información en PDF</a>
+          {% endif %}
+        </div>
+
+        <details class="em-meses border-top pt-3">
+          <summary><i class="bi bi-credit-card me-1"></i>Paga a meses</summary>
+          <table class="table table-sm mt-2 mb-2">
+            <tbody>
+              {% for m in meses %}<tr><td>{{ m.n }} meses</td><td class="text-end fw-semibold">{{ m.cuota|dinero }} al mes</td></tr>{% endfor %}
+            </tbody>
+          </table>
+          <p class="small text-muted mb-2">*Más comisión bancaria según los meses. <a href="/reserva.html">Formas de pago</a></p>
+          <div class="d-flex gap-2 align-items-center">
+            <img src="/img/iconospagos/Paypal1.png" alt="PayPal" style="height:26px;">
+            <img src="/img/iconospagos/clip.jpg" alt="Clip" style="height:26px;">
+          </div>
+        </details>
+      </aside>
     </div>
   </div>
 </div>
-
-<img src="/img/fondoazul2.png" alt="" style="width:100%;"><br>
-
-<div class="somos container-fluid">
-  <div class="row incluye">
-    <div class="col-lg-6 col-md-12 col-sm-12 col-12">
-      <h3>Incluye</h3>
-      <div class="borderosa" style="height:20px;"></div><br>
-      {% if tour.imagen_incluye %}
-      <img src="{{ tour.imagen_incluye.url }}" alt="" class="img-fluid">
-      {% endif %}
-    </div>
-    <div class="col-lg-6 col-md-12 col-sm-12 col-12">
-      <ul>
-        {% for item in incluye_items %}<li>{{ item }}</li>{% endfor %}
-      </ul>
-      {% if no_incluye_items %}
-      <ul class="noincluye">
-        <h6>No Incluye</h6>
-        {% for item in no_incluye_items %}<li>{{ item }}</li>{% endfor %}
-      </ul>
-      {% endif %}
-    </div>
-  </div>
-</div>
-
-<img src="/img/fondorosa1.png" alt="" style="width:100%;">
-<div class="pagomeses" style="background-color:#FEF7EF;">
-  <img src="/img/protocolo4.jpg" alt="">
-  <h4>Aprovecha</h4>
-  <h3>Paga a Meses</h3>
-  <div class="pagomeses2">
-    {% for m in meses %}
-    <p><b>{{ m.n }} meses:</b> ${{ m.cuota }} por mes</p>
-    {% endfor %}
-    <br>
-    <img src="/img/iconospagos/Paypal1.png" alt=""><img src="/img/iconospagos/clip.jpg" alt="">
-  </div>
-</div>
-
-<img src="/img/fondorosa.png" alt="" style="width:100%;">
-
-{% if tour.itinerario.all %}
-<div class="somos container-fluid itinerario">
-  <div class="row incluye" style="margin-top:15px;">
-    <div class="col-lg-5 col-md-12 col-sm-12 col-12 somos">
-      <h5>Disfruta</h5>
-      <h3>Itinerario</h3>
-      {% if tour.imagen_itinerario %}
-      <img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid">
-      {% endif %}
-    </div>
-    <div class="col-lg-7 col-md-12 col-sm-12 col-12" style="padding-top:15px;">
-      {% for dia in tour.itinerario.all %}
-      <ul>
-        <p><b>Día {{ dia.dia }}{% if dia.titulo %} — {{ dia.titulo }}{% endif %}</b></p>
-        {% for act in dia.actividades.splitlines %}
-        {% if act.strip %}<li>{{ act.strip }}</li>{% endif %}
-        {% endfor %}
-      </ul>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-{% endif %}
 {% endblock %}

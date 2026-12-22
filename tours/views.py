@@ -9,7 +9,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy, reverse
 
-from .models import Tour, FechaSalida, ImagenCarrusel, DiaItinerario
+from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario
 from .forms import TourForm, DiaItinerarioForm
 
 
@@ -40,21 +40,32 @@ class IndexView(ListView):
                 .distinct()
                 .order_by('proxima_fecha'))
 
+    # Más puntos de salida distintos que esto y el filtro estorba más de lo que ayuda
+    MAX_FILTRO_SALIDAS = 8
+    CHIPS_POR_TARJETA = 4
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        # Agrupar por mes de la próxima fecha
-        grupos = OrderedDict()
-        MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-                 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
+        hoy = datetime.date.today()
+        meses = OrderedDict()   # '2027-01' → 'Enero 2027', en orden de salida
+        salidas = OrderedDict()  # texto en minúsculas → texto como se escribió
         for tour in ctx['tours']:
-            proxima = tour.proximas_fechas.first()
-            if proxima:
-                clave = (proxima.fecha.year, proxima.fecha.month)
-                nombre = f'{MESES[proxima.fecha.month]} {proxima.fecha.year}'
-                if clave not in grupos:
-                    grupos[clave] = {'nombre': nombre, 'tours': []}
-                grupos[clave]['tours'].append(tour)
-        ctx['grupos'] = list(grupos.values())
+            fechas = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
+            tour.chips_fechas = fechas[:self.CHIPS_POR_TARJETA]
+            tour.fechas_extra = max(len(fechas) - self.CHIPS_POR_TARJETA, 0)
+            tour.claves_mes = []
+            for f in fechas:
+                clave = f'{f.year}-{f.month:02d}'
+                meses.setdefault(clave, f'{MESES_ES[f.month - 1].capitalize()} {f.year}')
+                if clave not in tour.claves_mes:
+                    tour.claves_mes.append(clave)
+            tour.salidas = [l.strip() for l in tour.lugar_salida.splitlines() if l.strip()]
+            for s in tour.salidas:
+                salidas.setdefault(s.lower(), s)
+            tour.claves_salida = '|'.join(s.lower() for s in tour.salidas)
+        ctx['filtro_meses'] = list(meses.items())
+        ctx['filtro_salidas'] = (list(salidas.items())
+                                 if 1 < len(salidas) <= self.MAX_FILTRO_SALIDAS else [])
         return ctx
 
 
@@ -74,6 +85,8 @@ class TourDetailView(DetailView):
         ctx['incluye_items'] = [l.strip() for l in tour.incluye.splitlines() if l.strip()]
         ctx['no_incluye_items'] = [l.strip() for l in tour.no_incluye.splitlines() if l.strip()]
         ctx['lugares_salida'] = [l.strip() for l in tour.lugar_salida.splitlines() if l.strip()]
+        hoy = datetime.date.today()
+        ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         costo = tour.costo
         ctx['meses'] = [
             {'n': 3,  'cuota': round(costo / 3, 2)},

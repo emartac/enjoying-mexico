@@ -1,58 +1,349 @@
 {% extends 'tours/public/base_publica.html' %}
+{% load formato %}
 {% block titulo %}Enjoying México | Tours en México{% endblock %}
 
-{% block contenido %}
+{% block extra_head %}
 {% include 'tours/partials/tarjeta_estilos.html' %}
-<div class="portada">
-  <img src="/img/descubre6.jpg" style="object-position: 50% 70% !important;">
-  <div class="portada1" style="top: 20%">
-    <h1><p>Descubre los</p><p>Colores de México</p></h1>
-    <img src="/img/logoborde.png" alt="">
+<style>
+  /* Portada */
+  .em-hero { position: relative; min-height: min(88vh, 720px); display: flex; align-items: center; color: #fff; overflow: hidden; }
+  .em-hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 65%; }
+  .em-hero::before { content: ''; position: absolute; inset: 0; z-index: 1;
+                     background: linear-gradient(100deg, rgba(43,34,48,.82) 0%, rgba(43,34,48,.55) 45%, rgba(43,34,48,.1) 100%); }
+  .em-hero .container { position: relative; z-index: 2; }
+  .em-hero-ceja { font-family: 'Caveat', cursive; font-size: clamp(1.6rem, 3vw, 2.2rem); color: #FFD25E; }
+  .em-hero h1 { font-size: clamp(2.3rem, 5.5vw, 4rem); line-height: 1.05; max-width: 14ch; }
+  .em-hero h1 .em-script { color: #FF9BCB; font-size: 1.15em; font-weight: 700; }
+  .em-hero p.lead { max-width: 34rem; color: rgba(255,255,255,.9); }
+
+  /* Ventajas */
+  .em-ventajas { margin-top: -3.5rem; position: relative; z-index: 3; }
+  .em-ventaja { background: #fff; border-radius: var(--em-radio); padding: 1.4rem; height: 100%;
+                box-shadow: 0 10px 30px rgba(43,34,48,.08); display: flex; gap: 1rem; align-items: flex-start; }
+  .em-ventaja img { width: 46px; height: 46px; object-fit: contain; flex-shrink: 0; }
+  .em-ventaja h3 { font-size: 1rem; margin-bottom: .25rem; }
+  .em-ventaja p { font-size: .87rem; color: var(--em-gris); margin: 0; }
+
+  /* Filtros */
+  .em-filtros { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); padding: 1rem 1.25rem; }
+  .em-filtro-etiqueta { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--em-gris); }
+  .em-filtro-chips { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }
+
+  /* Tarjetas de tour */
+  .em-tour { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); overflow: hidden;
+             height: 100%; display: flex; flex-direction: column; transition: transform .2s, box-shadow .2s; }
+  .em-tour:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(43,34,48,.12); }
+  .em-tour-portada { display: block; position: relative; aspect-ratio: 469 / 574; background: #eee; overflow: hidden; }
+  .em-tour-portada > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .em-tour-portada .tarjeta-em { width: 100%; max-width: none; margin: 0; border-radius: 0; display: block; }
+  .em-tour-duracion { position: absolute; top: .75rem; right: .75rem; z-index: 2; background: rgba(255,255,255,.95);
+                      color: var(--em-tinta); font-size: .75rem; font-weight: 600; border-radius: 999px; padding: .25rem .7rem; }
+  .em-tour-cuerpo { padding: 1rem 1.1rem 1.1rem; display: flex; flex-direction: column; gap: .7rem; flex: 1; }
+  .em-tour-meta { font-size: .85rem; color: var(--em-gris); display: flex; gap: .4rem; align-items: flex-start; }
+  .em-tour-meta i { color: var(--em-rosa); }
+  .em-tour-precio { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem;
+                    border-top: 1px dashed var(--em-borde); padding-top: .75rem; }
+  .em-tour-precio .desde { font-size: .72rem; color: var(--em-gris); text-transform: uppercase; letter-spacing: .05em; }
+  .em-tour-precio .monto { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+  .em-tour-precio .frecuente { font-size: .75rem; color: var(--em-verde); font-weight: 600; }
+  .em-tour-acciones { display: flex; gap: .5rem; }
+  .em-tour-acciones .btn { flex: 1; font-size: .88rem; padding: .5rem .8rem; }
+  .em-tour-acciones .em-btn-whatsapp { flex: 0 0 auto; width: 44px; padding: .5rem 0; }
+
+  /* Pasos */
+  .em-paso { text-align: center; padding: 0 1rem; }
+  .em-paso-num { width: 56px; height: 56px; border-radius: 50%; background: var(--em-rosa); color: #fff; font-weight: 700;
+                 font-size: 1.4rem; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem;
+                 box-shadow: 0 0 0 8px var(--em-rosa-claro); }
+  .em-paso h3 { font-size: 1.1rem; }
+  .em-paso p { color: var(--em-gris); font-size: .92rem; }
+
+  /* Preguntas */
+  .em-faq .accordion-item { border: 1px solid var(--em-borde); border-radius: 12px !important; margin-bottom: .75rem; overflow: hidden; }
+  .em-faq .accordion-button { font-weight: 600; }
+  .em-faq .accordion-button:not(.collapsed) { background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); box-shadow: none; }
+  .em-faq .accordion-button:focus { box-shadow: 0 0 0 .2rem rgba(201,68,136,.25); }
+
+  /* Llamado final */
+  .em-cta { background: linear-gradient(120deg, var(--em-rosa) 0%, #E0628F 50%, var(--em-naranja) 100%); color: #fff;
+            border-radius: 24px; padding: 3rem 2rem; text-align: center; }
+  .em-cta h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+</style>
+{% endblock %}
+
+{% block contenido %}
+
+{# ── Portada ── #}
+<section class="em-hero">
+  <img class="em-hero-foto" src="/img/descubre6.jpg" alt="Grupo de viajeros de Enjoying México en un bosque">
+  <div class="container py-5">
+    <div class="em-hero-ceja">viaja como te gusta</div>
+    <h1 class="mb-3">Descubre los <span class="em-script">colores de México</span></h1>
+    <p class="lead mb-4">Viajes en grupo saliendo de la Ciudad de México: pueblos mágicos, playas y ciudades patrimonio, con transporte, coordinador y seguro de viajero.</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="#tours" class="btn em-btn-primario btn-lg">Ver próximos tours</a>
+      <a href="#como-apartar" class="btn em-btn-claro btn-lg">¿Cómo aparto?</a>
+    </div>
   </div>
-</div>
+</section>
 
-<div class="separador" style="margin-top: 20px;"><img src="/img/separador2.jpg" class="img-fluid" alt=""></div>
-
-<div class="pros">
-  <h1><b>viaja como te gusta</b></h1><br>
-  <div class="container-fluid">
-    <div class="row">
-      <div class="col-lg-3 col-md-3 col-sm-6 col-12">
-        <div class="pros1"><img src="/img/iconosindex/grupo.png" alt=""><h6 style="font-family:Caveat,cursive;font-size:24px"><b>Grupos Reducidos</b></h6>Nos gusta viajar en grupos exclusivos. Disfruta de mejor atención y servicio de calidad.</div>
+{# ── Ventajas ── #}
+<section class="em-ventajas">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-ventaja"><img src="/img/iconosindex/grupo.png" alt="">
+          <div><h3>Grupos reducidos</h3><p>Viajamos en grupos exclusivos: mejor atención y servicio de calidad.</p></div></div>
       </div>
-      <div class="col-lg-3 col-md-3 col-sm-6 col-12">
-        <div class="pros1"><img src="/img/iconosindex/like.png" alt=""><h6 style="font-family:Caveat,cursive;font-size:24px"><b>Atención Personalizada</b></h6>Conoce los lugares a tu propio ritmo, con horarios amplios y flexibles.</div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-ventaja"><img src="/img/iconosindex/like.png" alt="">
+          <div><h3>Atención personalizada</h3><p>Conoce los lugares a tu ritmo, con horarios amplios y flexibles.</p></div></div>
       </div>
-      <div class="col-lg-3 col-md-3 col-sm-6 col-12">
-        <div class="pros1"><img src="/img/iconosindex/tarjeta.png" alt=""><h6 style="font-family:Caveat,cursive;font-size:24px"><b>Pagos a Plazos</b></h6>Aparta tu lugar y cubre el resto en cómodos pagos antes de tu viaje.</div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-ventaja"><img src="/img/iconosindex/tarjeta.png" alt="">
+          <div><h3>Pagos a plazos</h3><p>Aparta tu lugar y cubre el resto en pagos antes de tu viaje.</p></div></div>
       </div>
-      <div class="col-lg-3 col-md-3 col-sm-6 col-12">
-        <div class="pros1"><img src="/img/iconosindex/bus.png" alt=""><h6 style="font-family:Caveat,cursive;font-size:24px"><b>Transporte de Lujo</b></h6>Todas nuestras unidades cuentan con A/C, cargadores y asientos reclinables.</div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="em-ventaja"><img src="/img/iconosindex/bus.png" alt="">
+          <div><h3>Transporte de lujo</h3><p>Unidades con aire acondicionado, cargadores y asientos reclinables.</p></div></div>
       </div>
     </div>
   </div>
-</div>
+</section>
 
-{% for grupo in grupos %}
-<div class="bordeflores"></div>
-<div class="container-fluid urge">
-  <h2 style="color: #ff900e"><b>{{ grupo.nombre|upper }}</b></h2>
-  {% for tour in grupo.tours %}
-  <div class="urge1">
-    <a href="{% url 'tours:detalle' tour.slug %}">
-      {% if tour.texto_automatico %}
-        {% include 'tours/partials/tarjeta.html' with imagen_url=tour.imagen_index.url titulo=tour.titulo_tarjeta|default:tour.titulo subtitulo=tour.subtitulo_tarjeta fecha_texto=tour.texto_fecha_tarjeta color=tour.color_fecha sombreado=tour.sombreado %}
-      {% else %}
-      <img src="{{ tour.imagen_index.url }}" alt="{{ tour.titulo }}" class="img-fluid">
-      {% endif %}
-    </a>
-    <p>{{ tour.duracion }} — Desde ${{ tour.costo }}</p>
+{# ── Próximos tours ── #}
+<section class="em-seccion" id="tours">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+      <div>
+        <div class="em-ceja">elige tu próxima aventura</div>
+        <h2 class="em-titulo-seccion">Próximos tours</h2>
+      </div>
+      {% if tours %}<p class="text-muted mb-0" aria-live="polite"><strong id="num-tours">{{ tours|length }}</strong> <span id="num-tours-texto">tour{{ tours|length|pluralize }} disponible{{ tours|length|pluralize }}</span></p>{% endif %}
+    </div>
+
+    {% if tours %}
+    {% if filtro_meses|length > 1 or filtro_salidas %}
+    <div class="em-filtros mb-4">
+      <div class="row g-3">
+        {% if filtro_meses|length > 1 %}
+        <div class="{% if filtro_salidas %}col-lg-6{% else %}col-12{% endif %}">
+          <div class="em-filtro-etiqueta mb-2"><i class="bi bi-calendar3 me-1"></i>Mes</div>
+          <div class="em-filtro-chips" data-filtro="mes" role="group" aria-label="Filtrar por mes">
+            <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todos</button>
+            {% for clave, nombre in filtro_meses %}
+            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        {% if filtro_salidas %}
+        <div class="{% if filtro_meses|length > 1 %}col-lg-6{% else %}col-12{% endif %}">
+          <div class="em-filtro-etiqueta mb-2"><i class="bi bi-geo-alt me-1"></i>Salida desde</div>
+          <div class="em-filtro-chips" data-filtro="salida" role="group" aria-label="Filtrar por punto de salida">
+            <button type="button" class="em-chip activo" data-valor="" aria-pressed="true">Todas</button>
+            {% for clave, nombre in filtro_salidas %}
+            <button type="button" class="em-chip" data-valor="{{ clave }}" aria-pressed="false">{{ nombre }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="row g-4" id="lista-tours">
+      {% for tour in tours %}
+      <div class="col-sm-6 col-lg-4 col-xl-3 em-tour-col" data-meses="{{ tour.claves_mes|join:' ' }}" data-salidas="{{ tour.claves_salida }}">
+        <article class="em-tour">
+          <a class="em-tour-portada" href="{% url 'tours:detalle' tour.slug %}" aria-label="Ver detalles de {{ tour.titulo }}">
+            {% if tour.duracion %}<span class="em-tour-duracion"><i class="bi bi-clock me-1"></i>{{ tour.duracion }}</span>{% endif %}
+            {% if tour.texto_automatico %}
+              {% include 'tours/partials/tarjeta.html' with imagen_url=tour.imagen_index.url titulo=tour.titulo_tarjeta|default:tour.titulo subtitulo=tour.subtitulo_tarjeta fecha_texto=tour.texto_fecha_tarjeta color=tour.color_fecha sombreado=tour.sombreado %}
+            {% else %}
+              <img src="{{ tour.imagen_index.url }}" alt="{{ tour.titulo }}" loading="lazy">
+            {% endif %}
+          </a>
+          <div class="em-tour-cuerpo">
+            <h3 class="visually-hidden">{{ tour.titulo }}</h3>
+            <div class="d-flex flex-wrap gap-1" aria-label="Fechas de salida">
+              {% for f in tour.chips_fechas %}<span class="em-chip em-chip-fecha">{{ f|date:"j M" }}</span>{% endfor %}
+              {% if tour.fechas_extra %}<span class="em-chip em-chip-fecha">+{{ tour.fechas_extra }} más</span>{% endif %}
+            </div>
+            {% if tour.salidas %}
+            <div class="em-tour-meta"><i class="bi bi-geo-alt-fill"></i>
+              <span>Sale de {{ tour.salidas.0 }}{% if tour.salidas|length > 1 %} y {{ tour.salidas|length|add:"-1" }} punto{{ tour.salidas|length|add:"-1"|pluralize }} más{% endif %}</span>
+            </div>
+            {% endif %}
+            <div class="em-tour-precio">
+              <div>
+                <div class="desde">Desde</div>
+                <div class="monto">{{ tour.costo|dinero }}</div>
+                {% if tour.costo_frecuente %}<div class="frecuente">Frecuente {{ tour.costo_frecuente|dinero }}</div>{% endif %}
+              </div>
+              <small class="text-muted">por persona</small>
+            </div>
+            <div class="em-tour-acciones">
+              <a href="{% url 'tours:detalle' tour.slug %}" class="btn em-btn-contorno">Ver detalles</a>
+              <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}"
+                 class="btn em-btn-whatsapp" target="_blank" rel="noopener" aria-label="Apartar {{ tour.titulo }} por WhatsApp" title="Apartar por WhatsApp">
+                <i class="bi bi-whatsapp"></i>
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+    <div id="sin-resultados" class="text-center text-muted py-5 d-none">
+      <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+      No hay tours con esos filtros. <button type="button" class="btn btn-link p-0 align-baseline" id="limpiar-filtros">Ver todos</button>
+    </div>
+    {% else %}
+    <div class="text-center text-muted py-5">
+      <i class="bi bi-compass fs-1 d-block mb-2"></i>
+      Muy pronto publicaremos nuevos tours. Escríbenos por WhatsApp para enterarte primero.
+    </div>
+    {% endif %}
   </div>
-  {% endfor %}
-</div>
-{% empty %}
-<div class="container-fluid urge" style="padding: 40px; text-align: center;">
-  <p style="color: #888; font-size: 1.2rem;">Próximamente nuevos tours...</p>
-</div>
-{% endfor %}
+</section>
+
+{# ── Cómo apartar ── #}
+<section class="em-seccion em-seccion-crema" id="como-apartar">
+  <div class="container">
+    <div class="text-center mb-5">
+      <div class="em-ceja">así de fácil</div>
+      <h2 class="em-titulo-seccion">Aparta tu lugar en 3 pasos</h2>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4 em-paso">
+        <div class="em-paso-num">1</div>
+        <h3>Elige tu tour y fecha</h3>
+        <p>Revisa el itinerario, lo que incluye y los puntos de salida de cada tour.</p>
+      </div>
+      <div class="col-md-4 em-paso">
+        <div class="em-paso-num">2</div>
+        <h3>Aparta con tu anticipo</h3>
+        <p>Escríbenos por WhatsApp y te registramos. Tu lugar queda apartado con el pago mínimo indicado en el viaje.</p>
+      </div>
+      <div class="col-md-4 em-paso">
+        <div class="em-paso-num">3</div>
+        <h3>Liquida y recibe tu pase</h3>
+        <p>Cubre el resto hasta 7 días antes de la salida y te enviamos tu pase de abordar por correo.</p>
+      </div>
+    </div>
+    <div class="text-center mt-4">
+      <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar un lugar en un tour'|urlencode }}" class="btn em-btn-whatsapp btn-lg" target="_blank" rel="noopener">
+        <i class="bi bi-whatsapp me-1"></i>Apartar por WhatsApp
+      </a>
+    </div>
+  </div>
+</section>
+
+{# ── Preguntas frecuentes ── #}
+<section class="em-seccion" id="preguntas">
+  <div class="container" style="max-width: 860px;">
+    <div class="text-center mb-4">
+      <div class="em-ceja">resolvemos tus dudas</div>
+      <h2 class="em-titulo-seccion">Preguntas frecuentes</h2>
+    </div>
+    <div class="accordion em-faq" id="faq">
+      <div class="accordion-item">
+        <h3 class="accordion-header"><button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true">¿Cómo aparto mi lugar?</button></h3>
+        <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faq"><div class="accordion-body">
+          Escríbenos por WhatsApp con el tour y la fecha que te interesan. Tu reservación es válida al pagar el monto mínimo indicado en la información de cada viaje.
+        </div></div>
+      </div>
+      <div class="accordion-item">
+        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">¿Hasta cuándo tengo para liquidar?</button></h3>
+        <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">
+          Hasta 7 días antes del viaje. Al confirmar tu pago completo te enviamos por correo tu pase de abordar, que debes presentar en digital junto con una identificación oficial.
+        </div></div>
+      </div>
+      <div class="accordion-item">
+        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">¿Qué formas de pago aceptan?</button></h3>
+        <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">
+          Puedes pagar en parcialidades antes de tu viaje. Aceptamos depósito o transferencia, y tarjeta de bancos participantes en Clip y PayPal. Consulta los datos en <a href="/reserva.html">formas de pago</a>.
+        </div></div>
+      </div>
+      <div class="accordion-item">
+        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">¿Puedo cancelar o ceder mi lugar?</button></h3>
+        <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">
+          Puedes ceder tu lugar a otra persona avisándonos hasta 7 días antes del viaje. Si cancelas, el reembolso depende de la anticipación: consulta los detalles en nuestros <a href="/terminos.html">términos y condiciones</a>.
+        </div></div>
+      </div>
+      <div class="accordion-item">
+        <h3 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">¿Cómo se eligen los asientos?</button></h3>
+        <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faq"><div class="accordion-body">
+          Al abordar la unidad, por orden de llegada al punto de reunión. Te pedimos llegar al menos 5 minutos antes de la hora de salida indicada en tu pase.
+        </div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ── Llamado final ── #}
+<section class="pb-5">
+  <div class="container">
+    <div class="em-cta">
+      <h2 class="mb-2">¿Listo para tu próximo viaje?</h2>
+      <p class="mb-4">Escríbenos y te ayudamos a elegir el tour ideal para ti.</p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="#tours" class="btn em-btn-claro btn-lg">Ver tours</a>
+        <a href="https://wa.me/525544652641" class="btn btn-light btn-lg fw-semibold rounded-pill px-4" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1 text-success"></i>WhatsApp</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const columnas = document.querySelectorAll('.em-tour-col');
+  if (!columnas.length) return;
+  const filtros = { mes: '', salida: '' };
+  const num = document.getElementById('num-tours');
+  const numTexto = document.getElementById('num-tours-texto');
+  const vacio = document.getElementById('sin-resultados');
+
+  function aplicar() {
+    let visibles = 0;
+    columnas.forEach(function (col) {
+      const meses = col.dataset.meses.split(' ');
+      const salidas = col.dataset.salidas.split('|');
+      const ok = (!filtros.mes || meses.includes(filtros.mes)) &&
+                 (!filtros.salida || salidas.includes(filtros.salida));
+      col.classList.toggle('d-none', !ok);
+      if (ok) visibles++;
+    });
+    num.textContent = visibles;
+    numTexto.textContent = visibles === 1 ? 'tour disponible' : 'tours disponibles';
+    vacio.classList.toggle('d-none', visibles > 0);
+  }
+
+  function elegir(grupo, boton) {
+    grupo.querySelectorAll('.em-chip').forEach(function (b) {
+      const activo = b === boton;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-pressed', activo);
+    });
+    filtros[grupo.dataset.filtro] = boton.dataset.valor;
+    aplicar();
+  }
+
+  document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
+    grupo.addEventListener('click', function (e) {
+      const boton = e.target.closest('.em-chip');
+      if (boton) elegir(grupo, boton);
+    });
+  });
+
+  document.getElementById('limpiar-filtros').addEventListener('click', function () {
+    document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
+      elegir(grupo, grupo.querySelector('[data-valor=""]'));
+    });
+  });
+})();
+</script>
 {% endblock %}
