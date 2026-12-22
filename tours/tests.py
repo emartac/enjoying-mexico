@@ -58,6 +58,12 @@ class SitioPublicoTests(TestCase):
         self.assertEqual(peña.chips_fechas, [self.en_10, self.en_45])
         self.assertEqual(peña.claves_salida, 'metro chabacano|auditorio nacional')
 
+    def test_vista_previa_de_la_barra_rosa(self):
+        self.assertNotContains(self.client.get(reverse('tours:index')), 'em-nav-rosa')
+        resp = self.client.get(reverse('tours:index') + '?barra=rosa')
+        self.assertContains(resp, 'em-nav-rosa')
+        self.assertContains(resp, 'src="/img/logoborde.png" alt="Enjoying México" class="em-logo"')
+
     def test_portada_sin_tours(self):
         Tour.objects.all().delete()
         resp = self.client.get(reverse('tours:index'))

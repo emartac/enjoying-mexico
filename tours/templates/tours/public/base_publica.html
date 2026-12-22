@@ -36,9 +36,11 @@
 
 <a class="visually-hidden-focusable" href="#contenido">Saltar al contenido</a>
 
-<nav class="navbar navbar-expand-lg em-nav sticky-top">
+{# Vista previa: con ?barra=rosa en la dirección se ve la barra en rosa con el botón blanco #}
+{% with rosa=request.GET.barra %}
+<nav class="navbar navbar-expand-lg em-nav sticky-top{% if rosa == 'rosa' %} em-nav-rosa{% endif %}"{% if rosa == 'rosa' %} data-bs-theme="dark"{% endif %}>
   <div class="container">
-    <a class="navbar-brand" href="/"><img src="/img/logo.png" alt="Enjoying México" class="em-logo"></a>
+    <a class="navbar-brand" href="/"><img src="/img/{% if rosa == 'rosa' %}logoborde{% else %}logo{% endif %}.png" alt="Enjoying México" class="em-logo"></a>
     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navPublica"
             aria-controls="navPublica" aria-expanded="false" aria-label="Abrir menú">
       <span class="navbar-toggler-icon"></span>
@@ -60,6 +62,7 @@
     </div>
   </div>
 </nav>
+{% endwith %}
 
 <main id="contenido">
 {% block contenido %}{% endblock %}
