@@ -35,7 +35,8 @@ class CargaMasivaTests(TestCase):
         libro = load_workbook(io.BytesIO(resp.content))
         self.assertEqual(libro.sheetnames, ['Clientes', 'Instrucciones'])
         encabezados = [c.value for c in libro['Clientes'][1]]
-        self.assertEqual(encabezados, ['Nombre', 'Apellido', 'Correo', 'Teléfono', 'Viajero frecuente'])
+        self.assertEqual(encabezados, ['Nombre', 'Apellido', 'Correo', 'Teléfono', 'Viajero frecuente',
+                                       'No deseado', 'Motivo no deseado'])
 
     def test_la_plantilla_llena_se_importa(self):
         # Se llena la plantilla tal cual se descarga, como lo haría un cliente
@@ -64,6 +65,23 @@ class CargaMasivaTests(TestCase):
         self.assertEqual((maria.nombre, maria.apellido), ('María', 'López'))
         self.assertEqual(maria.telefono, '5512345678')
         self.assertFalse(maria.viajero_frecuente)
+
+    def test_no_deseados(self):
+        archivo = self._excel([
+            ['Nombre', 'Apellido', 'No deseado', 'Motivo no deseado'],
+            ['Luis', 'Mora', 'Sí', 'No pagó su último viaje'],
+            ['Eva', 'Sol', 'No', 'Este motivo se ignora'],
+            ['Iván', 'Paz', None, None],
+        ])
+        resp = self._subir(archivo)
+        self.assertEqual(resp.context['creados'], 3)
+        luis, eva, ivan = (Cliente.objects.get(nombre=n) for n in ('Luis', 'Eva', 'Iván'))
+        self.assertTrue(luis.no_deseado)
+        self.assertEqual(luis.motivo_no_deseado, 'No pagó su último viaje')
+        self.assertFalse(eva.no_deseado)
+        self.assertEqual(eva.motivo_no_deseado, '')
+        self.assertFalse(ivan.no_deseado)
+        self.assertContains(resp, 'Marcado como no deseado')
 
     def test_correo_repetido_se_omite(self):
         Cliente.objects.create(nombre='Ana', apellido='Pérez', email='ana@x.com', telefono='1')

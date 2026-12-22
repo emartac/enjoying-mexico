@@ -128,6 +128,8 @@ COLUMNAS_PLANTILLA = [
     ('Correo', 30),
     ('Teléfono', 16),
     ('Viajero frecuente', 18),
+    ('No deseado', 14),
+    ('Motivo no deseado', 40),
 ]
 
 
@@ -220,9 +222,9 @@ def plantilla_clientes(request):
     for fila in range(2, 1001):
         hoja.cell(row=fila, column=4).number_format = '@'
     sino = DataValidation(type='list', formula1='"Sí,No"', allow_blank=True,
-                          error='Elige Sí o No.', errorTitle='Viajero frecuente')
+                          error='Elige Sí o No.', errorTitle='Sí o No')
     hoja.add_data_validation(sino)
-    sino.add('E2:E1000')
+    sino.add('E2:F1000')  # Viajero frecuente y No deseado
 
     ayuda = libro.create_sheet('Instrucciones')
     ayuda.column_dimensions['A'].width = 95
@@ -233,12 +235,14 @@ def plantilla_clientes(request):
         ('• Solo el Nombre es obligatorio. Apellido, correo y teléfono son opcionales.', False),
         ('• Si dejas el Apellido vacío, se toma la última palabra del Nombre como apellido.', False),
         ('• Viajero frecuente: elige Sí o No de la lista. Si lo dejas vacío, se toma como No.', False),
+        ('• No deseado: elige Sí para marcar al cliente como no deseado y escribe el motivo en la siguiente columna.', False),
+        ('  Si No deseado está vacío o en No, el motivo se ignora.', False),
         ('• Si un correo ya está registrado, esa fila se omite y no se modifica al cliente existente.', False),
         ('• No cambies los encabezados de la fila 1.', False),
         ('', False),
         ('Ejemplo', True),
-        ('Juan | García | juan@ejemplo.com | 55 1234 5678 | Sí', False),
-        ('María López | (vacío) | maria@ejemplo.com | 55 8765 4321 | No', False),
+        ('Juan | García | juan@ejemplo.com | 55 1234 5678 | Sí | No | (vacío)', False),
+        ('María López | (vacío) | maria@ejemplo.com | 55 8765 4321 | No | Sí | No pagó su último viaje', False),
     ]
     for fila, (texto, negrita) in enumerate(lineas, start=1):
         ayuda.cell(row=fila, column=1, value=texto).font = Font(bold=negrita, size=13 if negrita else 11)
@@ -299,6 +303,9 @@ def carga_masiva(request):
         email = col(row, 'correo', 'email', 'correo_electronico')
         telefono = col(row, 'telefono', 'celular')
         frecuente = _parse_bool_csv(col(row, 'viajero_frecuente', 'frecuente'))
+        no_deseado = _parse_bool_csv(col(row, 'no_deseado', 'cliente_no_deseado'))
+        # Igual que en el formulario: el motivo solo se guarda si es no deseado
+        motivo = col(row, 'motivo_no_deseado', 'motivo')[:255] if no_deseado else ''
 
         fila = {'fila': i, 'nombre': f'{nombre_raw} {apellido}'.strip(), 'email': email}
 
@@ -318,9 +325,11 @@ def carga_masiva(request):
                     email=email or None,
                     telefono=telefono,
                     viajero_frecuente=frecuente,
+                    no_deseado=no_deseado,
+                    motivo_no_deseado=motivo,
                 )
                 fila['estado'] = 'creado'
-                fila['detalle'] = ''
+                fila['detalle'] = 'Marcado como no deseado.' if no_deseado else ''
                 creados += 1
             except Exception as e:
                 fila['estado'] = 'error'
