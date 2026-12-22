@@ -374,18 +374,39 @@
   const numTexto = document.getElementById('num-tours-texto');
   const vacio = document.getElementById('sin-resultados');
 
+  function cumple(col, f) {
+    return (!f.mes || col.dataset.meses.split(' ').includes(f.mes)) &&
+           (!f.duracion || col.dataset.duracion === f.duracion);
+  }
+
+  // Cada filtro muestra solo las opciones que tienen tours con lo elegido en el otro
+  function actualizarOpciones() {
+    document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
+      const nombre = grupo.dataset.filtro;
+      let disponibles = 0;
+      grupo.querySelectorAll('.em-chip[data-valor]:not([data-valor=""])').forEach(function (boton) {
+        const prueba = Object.assign({}, filtros);
+        prueba[nombre] = boton.dataset.valor;
+        const hay = Array.prototype.some.call(columnas, function (col) { return cumple(col, prueba); });
+        boton.classList.toggle('d-none', !hay);
+        if (hay) disponibles++;
+      });
+      // Sin opciones que elegir, el filtro completo se oculta
+      grupo.closest('[class*="col-"]').classList.toggle('d-none', disponibles === 0);
+    });
+  }
+
   function aplicar() {
     let visibles = 0;
     columnas.forEach(function (col) {
-      const meses = col.dataset.meses.split(' ');
-      const ok = (!filtros.mes || meses.includes(filtros.mes)) &&
-                 (!filtros.duracion || col.dataset.duracion === filtros.duracion);
+      const ok = cumple(col, filtros);
       col.classList.toggle('d-none', !ok);
       if (ok) visibles++;
     });
     num.textContent = visibles;
     numTexto.textContent = visibles === 1 ? 'tour disponible' : 'tours disponibles';
     vacio.classList.toggle('d-none', visibles > 0);
+    actualizarOpciones();
   }
 
   function elegir(grupo, boton) {
