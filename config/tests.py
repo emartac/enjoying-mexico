@@ -23,7 +23,8 @@ class LimpiarDatosTests(TestCase):
         viaje = Viaje.objects.create(nombre='Oaxaca', destino='Oaxaca',
                                      fecha_salida=D(2027, 3, 1), fecha_regreso=D(2027, 3, 3))
         ViajeHabitacion.objects.create(viaje=viaje, habitacion=hab)
-        cliente = Cliente.objects.create(nombre='Ana', apellido='Pérez', email='a@x.com')
+        n = Cliente.objects.count() + 1  # el correo es único
+        cliente = Cliente.objects.create(nombre='Ana', apellido='Pérez', email=f'ana{n}@x.com')
         res = Reservacion.objects.create(viaje=viaje, habitacion=hab, estado='confirmada',
                                          fecha_checkin=viaje.fecha_salida,
                                          fecha_checkout=viaje.fecha_regreso)
