@@ -9,6 +9,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy, reverse
 
+from . import empresa
 from .models import MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario
 from .forms import TourForm, DiaItinerarioForm
 
@@ -91,13 +92,7 @@ class TourDetailView(DetailView):
         ctx['fotos'] = [tour.imagen_principal.url] + [img.imagen.url for img in tour.carrusel.all()]
         hoy = datetime.date.today()
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
-        costo = tour.costo
-        ctx['meses'] = [
-            {'n': 3,  'cuota': round(costo / 3, 2)},
-            {'n': 6,  'cuota': round(costo / 6, 2)},
-            {'n': 9,  'cuota': round(costo / 9, 2)},
-            {'n': 12, 'cuota': round(costo / 12, 2)},
-        ]
+        ctx['meses'] = empresa.pagos_a_meses(tour.costo)  # ya con comisión bancaria
         return ctx
 
 

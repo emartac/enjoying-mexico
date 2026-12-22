@@ -13,7 +13,8 @@ urlpatterns = [
     path('nosotros.html', TemplateView.as_view(template_name='tours/public/nosotros.html'), name='nosotros'),
     path('reserva.html', TemplateView.as_view(
         template_name='tours/public/reserva.html',
-        extra_context={'cuentas': empresa.CUENTAS, 'titular_cuentas': empresa.TITULAR_CUENTAS},
+        extra_context={'cuentas': empresa.CUENTAS, 'titular_cuentas': empresa.TITULAR_CUENTAS,
+                       'comision_meses': empresa.COMISION_MESES},
     ), name='reserva'),
     path('terminos.html', TemplateView.as_view(template_name='tours/public/terminos.html'), name='terminos'),
 

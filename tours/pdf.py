@@ -624,15 +624,15 @@ class PDFTour(FPDF):
                 pass
         self.set_font('Poppins', '', 14)
         self.set_text_color(*NARANJA)
-        for i, n in enumerate((3, 6, 9, 12)):
+        for i, pago in enumerate(empresa.pagos_a_meses(tour.costo)):
             self.set_xy(MARGEN + (i % 2) * CONTENIDO / 2, y + (i // 2) * 9)
-            self.cell(CONTENIDO / 2, 9, f'{n} meses  -  {_dinero(round(tour.costo / n, 2))} cada mes', align='C')
+            self.cell(CONTENIDO / 2, 9, f'{pago["n"]} meses  -  {_dinero(pago["cuota"])} cada mes', align='C')
         y += 20
         self.set_font('Poppins', '', 9.5)
         self.set_text_color(*TINTA)
         self.set_xy(MARGEN, y)
-        self.cell(CONTENIDO, 6, f'*Cálculo con base en el precio normal de {_dinero(tour.costo)}. '
-                                'Aplica comisión bancaria según los meses.', align='C')
+        self.cell(CONTENIDO, 6, f'*Con base en el precio normal de {_dinero(tour.costo)}. '
+                                'Ya incluye la comisión bancaria.', align='C')
 
     def viajero_frecuente(self):
         """Collage de fotos del tour con el círculo de viajero frecuente."""

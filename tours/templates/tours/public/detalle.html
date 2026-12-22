@@ -214,10 +214,10 @@
           <summary><i class="bi bi-credit-card me-1"></i>Paga a meses</summary>
           <table class="table table-sm mt-2 mb-2">
             <tbody>
-              {% for m in meses %}<tr><td>{{ m.n }} meses</td><td class="text-end fw-semibold">{{ m.cuota|dinero }} al mes</td></tr>{% endfor %}
+              {% for m in meses %}<tr><td>{{ m.n }} meses</td><td class="text-end"><span class="fw-semibold">{{ m.cuota|pesos }} al mes</span><br><span class="text-muted small">Total {{ m.total|pesos }}</span></td></tr>{% endfor %}
             </tbody>
           </table>
-          <p class="small text-muted mb-2">*Más comisión bancaria según los meses. <a href="/reserva.html">Formas de pago</a></p>
+          <p class="small text-muted mb-2">*Ya incluye la comisión bancaria. <a href="/reserva.html">Formas de pago</a></p>
           <div class="d-flex gap-2 align-items-center">
             <img src="/img/iconospagos/Paypal1.png" alt="PayPal" style="height:26px;">
             <img src="/img/iconospagos/clip.jpg" alt="Clip" style="height:26px;">

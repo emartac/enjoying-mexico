@@ -23,3 +23,14 @@ def porcentaje(parte, total):
         return max(0, min(100, round(float(parte) * 100 / float(total))))
     except (TypeError, ValueError, ZeroDivisionError):
         return 0
+
+
+@register.filter
+def pesos(valor):
+    """1443 -> '$1,443' (sin centavos)."""
+    try:
+        numero = Decimal(valor or 0)
+    except (InvalidOperation, TypeError, ValueError):
+        return valor
+    signo = '-' if numero < 0 else ''
+    return f'{signo}${abs(numero):,.0f}'

@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
+from . import empresa
 from .models import DiaItinerario, FechaSalida, ImagenCarrusel, Tour, separar_punto_salida
 
 HOY = datetime.date.today()
@@ -165,6 +166,29 @@ class PDFYCarruselTests(TestCase):
         resp = self.client.get(reverse('tours:pdf', args=[self.tour.slug]))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b'%PDF'))
+
+
+class PagoAMesesTests(TestCase):
+    def test_suma_comision_y_redondea_al_peso(self):
+        # $1,299: 3 meses +11% = 480.63 → 481; 6 +15.5% = 250.06 → 250;
+        # 9 +19.5% = 172.48 → 172; 12 +22% = 132.07 → 132
+        pagos = empresa.pagos_a_meses(Decimal('1299'))
+        self.assertEqual([(p['n'], p['cuota'], p['total']) for p in pagos],
+                         [(3, 481, 1443), (6, 250, 1500), (9, 172, 1548), (12, 132, 1584)])
+
+    def test_medio_peso_redondea_hacia_arriba(self):
+        # 1350 × 1.11 / 3 = 499.50 → 500
+        self.assertEqual(empresa.pagos_a_meses(Decimal('1350'))[0]['cuota'], 500)
+
+    def test_detalle_y_formas_de_pago(self):
+        tour = crear_tour('Peña de Bernal', [HOY + datetime.timedelta(days=5)])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, '$481 al mes')
+        self.assertContains(resp, 'Total $1,584')
+        self.assertContains(resp, 'Ya incluye la comisión bancaria')
+        resp = self.client.get(reverse('tours:reserva'))
+        self.assertContains(resp, '+15.5')
+        self.assertContains(resp, '+22')
 
 
 class ResenasGoogleTests(TestCase):

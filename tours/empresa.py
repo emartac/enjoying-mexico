@@ -4,6 +4,8 @@ Los usan la página de formas de pago (/reserva.html) y el PDF de cada tour:
 si cambia una cuenta o un teléfono, se cambia solo aquí.
 """
 
+from decimal import Decimal, ROUND_HALF_UP
+
 SITIO = 'www.enjoyingmexico.org'
 WHATSAPP = '525544652641'
 TELEFONO = '55 4465 2641'
@@ -35,3 +37,22 @@ CUENTAS = [
 for _cuenta in CUENTAS:
     for _dato in _cuenta['datos']:
         _dato['copiar'] = _dato['valor'].replace(' ', '').replace('-', '')
+
+# Pago a meses con tarjeta: comisión bancaria (%) que se suma al precio según los meses.
+COMISION_MESES = (
+    (3, Decimal('11')),
+    (6, Decimal('15.5')),
+    (9, Decimal('19.5')),
+    (12, Decimal('22')),
+)
+
+
+def pagos_a_meses(costo):
+    """[{'n', 'comision', 'cuota', 'total'}]: el precio más la comisión, dividido entre los
+    meses y redondeado al peso más cercano (480.63 → 481, 250.06 → 250)."""
+    costo = Decimal(costo or 0)
+    pagos = []
+    for n, comision in COMISION_MESES:
+        cuota = (costo * (100 + comision) / 100 / n).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+        pagos.append({'n': n, 'comision': comision, 'cuota': cuota, 'total': cuota * n})
+    return pagos
