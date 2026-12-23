@@ -30,8 +30,8 @@
     background-color: var(--em-rosa); border-radius: 50%; background-size: 50%; width: 2.2rem; height: 2.2rem; }
 
   /* Número, lugar y hora juntos; las horas quedan alineadas justo después del lugar más largo */
-  .em-puntos { display: grid; grid-template-columns: auto minmax(0, max-content) auto 1fr; column-gap: .75rem; }
-  .em-puntos li { display: grid; grid-column: 1 / -1; grid-template-columns: auto auto auto 1fr; grid-template-columns: subgrid;
+  .em-puntos { display: grid; grid-template-columns: auto minmax(0, max-content) auto; column-gap: .75rem; }
+  .em-puntos li { display: grid; grid-column: 1 / -1; grid-template-columns: auto auto auto; grid-template-columns: subgrid;
                   align-items: center; padding: .35rem 0; column-gap: .75rem; border-bottom: 1px dashed #EADFD3; }
   .em-puntos li:last-child { border-bottom: 0; }
   .em-punto-num { width: 22px; height: 22px; border-radius: 50%; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro);
@@ -47,7 +47,7 @@
   .em-bloque h2 { font-size: 1.45rem; margin-bottom: 1rem; }
   .em-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
   .em-dato { background: var(--em-crema); border-radius: 12px; padding: .7rem .9rem; }
-  .em-dato-ancho { grid-column: 1 / -1; }  /* puntos de salida: a todo lo ancho */
+  .em-dato-ancho { grid-column: 1 / -1; justify-self: start; max-width: 100%; padding-right: 1.4rem; }  /* puntos de salida: en su propia fila, del ancho de su texto */
   .em-dato .etiqueta { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--em-gris); }
   .em-dato .valor { font-weight: 600; }
   .em-dato i { color: var(--em-rosa); }
