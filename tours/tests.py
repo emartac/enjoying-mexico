@@ -177,6 +177,32 @@ class PuntosDeSalidaTests(TestCase):
         resp = self.client.get(reverse('tours:index'))
         self.assertEqual(resp.context['tours'][0].salidas, ['Estadio Azteca', 'Metro Tepalcates', 'Sin hora'])
 
+    def test_regreso_con_fecha_en_texto_y_hora_aproximada(self):
+        from django.template.defaultfilters import capfirst, date as formato_fecha
+        from .models import regreso_del_tour
+        d1, d2 = HOY + datetime.timedelta(days=5), HOY + datetime.timedelta(days=19)
+
+        # Un día: regresa el mismo día; en la página va con la fecha en texto y "aprox."
+        tour = crear_tour('Bernal', [d1], hora_regreso='10:00 PM')
+        self.assertEqual(regreso_del_tour(tour, [d1]), {'fechas': [d1], 'hora': '10:00 PM', 'texto': '10:00 PM'})
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, capfirst(formato_fecha(d1, r'l j \d\e F \d\e Y')))
+        self.assertContains(resp, '· aprox. 10:00 PM')
+
+        # Varios días: la fecha sale de cada salida más la duración
+        chiapas = crear_tour('Chiapas', [d1, d2], duracion='4 días/3 noches', hora_regreso='22:30')
+        regreso = regreso_del_tour(chiapas, [d1, d2])
+        self.assertEqual(regreso['fechas'], [d1 + datetime.timedelta(days=3), d2 + datetime.timedelta(days=3)])
+        self.assertEqual(regreso['hora'], '22:30')
+        # Con una sola salida, si se escribió la fecha se respeta
+        chiapas.hora_regreso = '02:00 02/03/2027'
+        self.assertEqual(regreso_del_tour(chiapas, [d1])['fechas'], [datetime.date(2027, 3, 2)])
+        self.assertEqual(regreso_del_tour(chiapas, [d1])['hora'], '02:00')
+        # Si no se entiende, se muestra tal cual
+        chiapas.hora_regreso, chiapas.duracion = 'Domingo en la noche', 'Fin de semana'
+        self.assertEqual(regreso_del_tour(chiapas, [d1]), {'fechas': [], 'hora': '', 'texto': 'Domingo en la noche'})
+        self.assertEqual(self.client.get(reverse('tours:pdf', args=[chiapas.slug])).status_code, 200)
+
     def test_textos_capturados_en_minusculas_empiezan_con_mayuscula(self):
         tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)],
                           salidas='metro chabacano - 07:00 AM', incluye='transporte redondo\nguía',

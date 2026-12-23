@@ -19,7 +19,7 @@ from fpdf.enums import MethodReturnValue, XPos, YPos
 from reservaciones.utils import FUENTES, LOGO_PDF
 
 from . import empresa
-from .models import MESES_ES, dias_del_itinerario, renglones
+from .models import MESES_ES, dias_del_itinerario, regreso_del_tour, renglones
 
 ANCHO, ALTO = 215.9, 279.4   # carta, en mm
 MARGEN = 18
@@ -145,8 +145,21 @@ class PDFTour(FPDF):
         self.fotos = list(tour.carrusel.all())
         self.habitaciones = list(tour.precios_habitacion.all())
         self.dias = dias_del_itinerario(tour, self.fechas)
+        self.regreso = self.texto_regreso()
         self.sin_pie = set()  # páginas con diseño propio (portada y cierre)
         self._franja = None
+
+    def texto_regreso(self):
+        """'26 de febrero · aprox. 22:00' (o solo lo capturado si no se entiende)."""
+        regreso = self.datos_regreso = regreso_del_tour(self.tour, self.fechas)
+        if not regreso['fechas'] and not regreso['hora']:
+            return regreso['texto']
+        fechas = ', '.join(_fecha(f) for f in regreso['fechas'][:4])
+        if len(regreso['fechas']) > 4:
+            fechas += ' y más'
+        if regreso['hora']:
+            return f"{fechas} · aprox. {regreso['hora']}" if fechas else f"Aprox. {regreso['hora']}"
+        return fechas
 
     # ── Piezas comunes ──────────────────────────────────────────────────────
     def footer(self):
@@ -451,7 +464,7 @@ class PDFTour(FPDF):
             ('reloj', 'Duración', tour.duracion),
             ('calendario', 'Fecha de salida' if len(self.fechas) == 1 else 'Fechas de salida', fechas),
             ('registro', 'Registro', tour.inicio_registro),
-            ('regreso', 'Regreso', tour.hora_regreso),
+            ('regreso', 'Regreso', self.regreso),
             ('bus', 'Transporte', tour.tipo_transporte),
             ('hotel', 'Hotel', tour.hotel),
             ('ruta', 'Tiempo de traslado', tour.tiempo_traslado),
@@ -692,8 +705,9 @@ class PDFTour(FPDF):
     def puntos_salida(self, y):
         tour = self.tour
         puntos = tour.puntos_salida
+        hora_regreso = self.datos_regreso['hora']  # en la pastilla solo la hora, para que no sea muy larga
         horarios = [(e, v) for e, v in (('Registro', tour.inicio_registro),
-                                        ('Regreso', tour.hora_regreso)) if v]
+                                        ('Regreso', f'aprox. {hora_regreso}' if hora_regreso else self.regreso)) if v]
         if not puntos and not horarios:
             return y
         if y + 40 > LIMITE:

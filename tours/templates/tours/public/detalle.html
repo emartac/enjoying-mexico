@@ -133,7 +133,16 @@
               {% else %}{% for f in proximas|slice:":4" %}{{ f|date:"j \d\e F" }}{% if not forloop.last %}, {% endif %}{% empty %}Próximamente{% endfor %}{% if proximas|length > 4 %} y más{% endif %}{% endif %}
             </div>
           </div>
-          {% if tour.hora_regreso %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-house-door me-1"></i>Regreso</div><div class="valor">{{ tour.hora_regreso }}</div></div>{% endif %}
+          {# Regreso: la fecha con texto (como en Salida) y la hora aproximada #}
+          {% if regreso.texto %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-house-door me-1"></i>Regreso</div>
+            <div class="valor">
+              {% if regreso.fechas or regreso.hora %}
+                {% if regreso.fechas|length == 1 %}{{ regreso.fechas.0|date:"l j \d\e F \d\e Y"|capfirst }}
+                {% else %}{% for f in regreso.fechas|slice:":4" %}{{ f|date:"j \d\e F" }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if regreso.fechas|length > 4 %} y más{% endif %}{% endif %}
+                {% if regreso.hora %}<span class="text-secondary fw-normal">{% if regreso.fechas %} · a{% else %}A{% endif %}prox. {{ regreso.hora }}</span>{% endif %}
+              {% else %}{{ regreso.texto }}{% endif %}
+            </div>
+          </div>{% endif %}
           {% if lugares_salida %}
           <div class="em-dato em-dato-ancho">
             <div class="etiqueta mb-1"><i class="bi bi-geo-alt me-1"></i>Puntos de salida</div>

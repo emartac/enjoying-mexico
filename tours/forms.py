@@ -97,6 +97,9 @@ class TourForm(forms.ModelForm):
         self.fields['costo_frecuente'].required = False
         self.fields['anticipo'].required = False
         self.fields['lugar_salida'].required = False  # el mensaje lo da clean_lugar_salida
+        self.fields['hora_regreso'].help_text = (
+            'Hora aproximada, ej.: 22:30. La fecha se calcula con la duración y cada fecha de salida; '
+            'si quieres fijarla (tours de una sola fecha), agrégala: 22:30 26/02/2027.')
         self.fields['imagen_incluye'].required = False
         self.fields['imagen_itinerario'].required = False
         self.helper = FormHelper()

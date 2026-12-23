@@ -12,7 +12,7 @@ from django.urls import reverse_lazy, reverse
 
 from . import empresa
 from .models import (DURACIONES, MESES_ES, Tour, FechaSalida, ImagenCarrusel, DiaItinerario, PrecioHabitacion,
-                     clave_duracion, dias_del_itinerario, renglones)
+                     clave_duracion, dias_del_itinerario, regreso_del_tour, renglones)
 from .forms import TourForm
 
 
@@ -122,6 +122,7 @@ class TourDetailView(DetailView):
         ctx['proximas'] = sorted({f.fecha for f in tour.fechas.all() if f.fecha >= hoy})
         ctx['meses'] = empresa.pagos_a_meses(tour.costo)  # ya con comisión bancaria
         ctx['dias_itinerario'] = dias_del_itinerario(tour, ctx['proximas'])
+        ctx['regreso'] = regreso_del_tour(tour, ctx['proximas'])  # fecha(s) con texto y hora aprox.
         ctx['habitaciones'] = list(tour.precios_habitacion.all())
         return ctx
 

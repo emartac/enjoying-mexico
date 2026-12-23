@@ -225,6 +225,29 @@ class PrecioHabitacion(models.Model):
 DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 
 
+_FECHA = re.compile(r'(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)')
+
+
+def regreso_del_tour(tour, proximas):
+    """{'fechas', 'hora', 'texto'} del regreso: la hora sale del campo "Regreso" y la fecha de cada
+    salida más la duración (4 días → 3 días después). Si el campo trae una fecha (26/02/2027) y hay
+    una sola salida, se usa esa. 'texto' es lo capturado, por si no se entiende nada."""
+    texto = (tour.hora_regreso or '').strip()
+    _, hora = separar_punto_salida(texto)
+    fechas = []
+    m = _FECHA.search(texto)
+    if m and len(proximas) <= 1:
+        try:
+            fechas = [datetime.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))]
+        except ValueError:
+            fechas = []
+    if not fechas:
+        dias = dias_de_duracion(tour.duracion)
+        if dias:
+            fechas = [f + datetime.timedelta(days=dias - 1) for f in proximas]
+    return {'fechas': fechas, 'hora': hora, 'texto': texto}
+
+
 def dias_del_itinerario(tour, proximas):
     """[{'dia', 'semana', 'titulo', 'actividades'}] para la página del tour y el PDF.
 
