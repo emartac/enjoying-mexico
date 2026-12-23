@@ -126,7 +126,6 @@
             <div class="valor">
               {% if proximas|length == 1 %}{{ proximas.0|date:"l j \d\e F \d\e Y"|capfirst }}
               {% else %}{% for f in proximas|slice:":4" %}{{ f|date:"j \d\e F" }}{% if not forloop.last %}, {% endif %}{% empty %}Próximamente{% endfor %}{% if proximas|length > 4 %} y más{% endif %}{% endif %}
-              {% if tour.hora_salida and not horas_por_punto %}<span class="text-secondary fw-normal"> · {{ tour.hora_salida }}</span>{% endif %}
             </div>
           </div>
         </div>
@@ -236,11 +235,14 @@
       <section class="em-bloque mb-0">
         <div class="p-4 rounded-4" style="background: var(--em-crema);">
           <h2 class="h5"><i class="bi bi-info-circle me-1" style="color: var(--em-rosa);"></i>Antes de apartar</h2>
-          <ul class="small text-secondary mb-2">
-            <li>Tu lugar queda apartado con el anticipo indicado y puedes liquidar hasta 7 días antes de la salida.</li>
-            <li>Al liquidar recibes tu pase de abordar por correo; preséntalo en digital con una identificación oficial.</li>
+          <ul class="small text-secondary mb-0">
+            <li>Tu lugar queda apartado con el anticipo indicado.</li>
+            <li>La fecha límite de liquidación es 7 días antes del viaje.</li>
+            <li>El pase de abordar se expide al realizar la liquidación del viaje; preséntalo en digital con una identificación oficial.</li>
+            <li>Al recibir tu reserva, por favor verifica que tus datos estén correctos.</li>
+            <li>Las reservaciones no son reagendables.</li>
+            <li class="mb-0">Una vez realizada tu reservación aceptas la política de cancelaciones, términos y condiciones disponibles en: <a href="/terminos.html">www.enjoyingmexico.org/terminos.html</a></li>
           </ul>
-          <a href="/terminos.html" class="small">Ver términos y condiciones completos</a>
         </div>
       </section>
     </div>

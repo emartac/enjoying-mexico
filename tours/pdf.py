@@ -451,7 +451,6 @@ class PDFTour(FPDF):
             ('reloj', 'Duración', tour.duracion),
             ('calendario', 'Fecha de salida' if len(self.fechas) == 1 else 'Fechas de salida', fechas),
             ('registro', 'Registro', tour.inicio_registro),
-            ('salida', 'Salida', tour.hora_salida),
             ('regreso', 'Regreso', tour.hora_regreso),
             ('bus', 'Transporte', tour.tipo_transporte),
             ('hotel', 'Hotel', tour.hotel),
@@ -693,7 +692,7 @@ class PDFTour(FPDF):
     def puntos_salida(self, y):
         tour = self.tour
         puntos = tour.puntos_salida
-        horarios = [(e, v) for e, v in (('Registro', tour.inicio_registro), ('Salida', tour.hora_salida),
+        horarios = [(e, v) for e, v in (('Registro', tour.inicio_registro),
                                         ('Regreso', tour.hora_regreso)) if v]
         if not puntos and not horarios:
             return y

@@ -167,22 +167,15 @@ class PuntosDeSalidaTests(TestCase):
         ])
         resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
         self.assertContains(resp, '07:15 AM')
-        # Datos del viaje: sin registro; "Salida" lleva la fecha y la hora va en cada punto
+        # Datos del viaje: sin registro; "Salida" lleva solo la fecha y la hora va en cada punto
         from django.template.defaultfilters import capfirst, date as formato_fecha
         self.assertNotContains(resp, 'Registro')
-        self.assertNotContains(resp, '07:00 AM')  # la hora general no se repite: cada punto trae la suya
-        self.assertTrue(resp.context['horas_por_punto'])
+        self.assertNotContains(resp, '07:00 AM')  # la hora general ya no se muestra
         salida = capfirst(formato_fecha(HOY + datetime.timedelta(days=5), r'l j \d\e F \d\e Y'))
         self.assertContains(resp, salida)
         # El filtro de la portada usa solo el lugar, sin la hora
         resp = self.client.get(reverse('tours:index'))
         self.assertEqual(resp.context['tours'][0].salidas, ['Estadio Azteca', 'Metro Tepalcates', 'Sin hora'])
-
-        # Si ningún punto trae hora, la hora general va junto a la fecha
-        sin_horas = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)], salidas='Metro Chabacano')
-        resp = self.client.get(reverse('tours:detalle', args=[sin_horas.slug]))
-        self.assertFalse(resp.context['horas_por_punto'])
-        self.assertContains(resp, '· 07:00 AM')
 
     def test_textos_capturados_en_minusculas_empiezan_con_mayuscula(self):
         tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)],
@@ -269,7 +262,8 @@ class EditorDeTourBase(TestCase):
         fecha = t.fechas.first()
         datos = {
             'titulo': t.titulo, 'duracion': t.duracion, 'inicio_registro': t.inicio_registro,
-            'hora_salida': t.hora_salida, 'hora_regreso': t.hora_regreso, 'lugar_salida': t.lugar_salida,
+            'hora_regreso': t.hora_regreso,
+            'lugar_salida': 'Metro Chabacano - 07:00\nAuditorio Nacional - 07:30',  # lo arman las filas del editor
             'titulo_descripcion': t.titulo_descripcion, 'descripcion': t.descripcion, 'costo': '1299',
             'incluye': t.incluye, 'no_incluye': t.no_incluye, 'texto_automatico': 'on',
             'color_fecha': '#c94488', 'sombreado': 'normal', 'activo': 'on',
@@ -379,6 +373,41 @@ class ItinerarioDesplegableTests(EditorDeTourBase):
         resp = self.client.get(reverse('tours:itinerario', args=[self.tour.slug]))
         self.assertRedirects(resp, reverse('tours:editar', args=[self.tour.slug]) + '#itinerario',
                              fetch_redirect_response=False)
+
+
+class PuntosDeSalidaEnElEditorTests(EditorDeTourBase):
+    """Cada punto de salida se captura en su fila, con su propia hora."""
+
+    def test_el_editor_arma_las_filas_con_lugar_y_hora(self):
+        self.tour.lugar_salida = 'Estadio Azteca - 06:30 AM\nMetro Tepalcates 7:15 pm\nÁngel 19:00 hrs'
+        self.tour.save()
+        resp = self.client.get(reverse('tours:editar', args=[self.tour.slug]))
+        self.assertContains(resp, 'id="lista-puntos"')
+        self.assertContains(resp, 'id="plantilla-punto"')
+        self.assertNotContains(resp, 'name="hora_salida"')  # la hora va en cada punto
+        self.assertEqual(resp.context['form'].puntos_iniciales, [
+            {'lugar': 'Estadio Azteca', 'hora': '06:30'},
+            {'lugar': 'Metro Tepalcates', 'hora': '19:15'},
+            {'lugar': 'Ángel', 'hora': '19:00'},
+        ])
+
+    def test_guarda_cada_punto_con_su_hora(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(lugar_salida='Estadio Azteca - 06:30\n\nMetro Tepalcates - 07:15\n'))
+        self.assertEqual(resp.status_code, 302)
+        self.tour.refresh_from_db()
+        self.assertEqual(self.tour.lugar_salida, 'Estadio Azteca - 06:30\nMetro Tepalcates - 07:15')
+        self.assertEqual(self.tour.puntos_salida, [{'lugar': 'Estadio Azteca', 'hora': '06:30'},
+                                                   {'lugar': 'Metro Tepalcates', 'hora': '07:15'}])
+
+    def test_cada_punto_necesita_lugar_y_hora(self):
+        url = reverse('tours:editar', args=[self.tour.slug])
+        for valor, error in [('', 'Agrega al menos un punto de salida con su hora.'),
+                             ('Estadio Azteca - 06:30\nMetro Tepalcates -', 'Falta la hora de salida de: Metro Tepalcates.'),
+                             ('- 07:00', 'Escribe el lugar de cada punto de salida.')]:
+            resp = self.client.post(url, self._datos(lugar_salida=valor))
+            self.assertEqual(resp.status_code, 200, valor)
+            self.assertContains(resp, error)
 
 
 class PreciosPorHabitacionTests(EditorDeTourBase):

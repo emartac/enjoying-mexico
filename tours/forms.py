@@ -2,7 +2,41 @@ import re
 from django import forms
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Row, Column, Fieldset, Submit, ButtonHolder, HTML
-from .models import Tour
+from .models import Tour, separar_punto_salida
+
+
+# Filas "lugar + hora" de los puntos de salida; el JavaScript del editor las arma a partir del campo
+# oculto lugar_salida y, al guardar, las vuelve a escribir ahí (una línea "Lugar - HH:MM" por punto)
+PUNTOS_SALIDA_HTML = '''
+<div class="mb-3" id="puntos-salida">
+  <label class="form-label">Puntos de salida<span class="asteriskField">*</span></label>
+  <div class="form-text mt-0 mb-2">Cada punto con su hora de salida. Se muestran en este orden en el sitio y en el PDF.</div>
+  {{ form.puntos_iniciales|json_script:"puntos-iniciales" }}
+  <div id="lista-puntos"></div>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-punto"><i class="bi bi-plus-lg me-1"></i>Agregar punto</button>
+  {% for error in form.lugar_salida.errors %}<div class="text-danger small mt-2">{{ error }}</div>{% endfor %}
+</div>
+<template id="plantilla-punto">
+  <div class="row g-2 mb-2 punto-fila">
+    <div class="col"><input type="text" class="form-control punto-lugar" maxlength="150" placeholder="Lugar, ej.: Estadio Azteca (puerta 8)"></div>
+    <div class="col-4 col-md-3"><input type="time" class="form-control punto-hora" title="Hora de salida"></div>
+    <div class="col-auto"><button type="button" class="btn btn-outline-danger quitar-punto" title="Quitar"><i class="bi bi-x-lg"></i></button></div>
+  </div>
+</template>
+'''
+
+
+def _hora_24(hora):
+    """'06:30 AM' → '06:30', '7:30 PM' → '19:30', '19:00 h' → '19:00' (para el campo de hora); '' si no hay."""
+    m = re.match(r'(\d{1,2}):(\d{2})\s*([AP]M)?', hora or '', re.I)
+    if not m:
+        return ''
+    h, minutos, sufijo = int(m.group(1)), int(m.group(2)), (m.group(3) or '').upper()
+    if sufijo == 'PM' and h < 12:
+        h += 12
+    elif sufijo == 'AM' and h == 12:
+        h = 0
+    return f'{h:02d}:{minutos:02d}' if h < 24 and minutos < 60 else ''
 
 
 class TourForm(forms.ModelForm):
@@ -10,7 +44,7 @@ class TourForm(forms.ModelForm):
         model = Tour
         fields = [
             'titulo', 'duracion',
-            'inicio_registro', 'hora_salida', 'hora_regreso', 'lugar_salida',
+            'inicio_registro', 'hora_regreso', 'lugar_salida',
             'titulo_descripcion', 'descripcion',
             'costo', 'costo_frecuente', 'anticipo',
             'incluye', 'no_incluye',
@@ -22,7 +56,8 @@ class TourForm(forms.ModelForm):
         ]
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 4}),
-            'lugar_salida': forms.Textarea(attrs={'rows': 4, 'placeholder': 'Estadio Azteca - 06:30 AM\nÁngel de la Independencia - 07:00 AM'}),
+            # Lo llenan las filas "Puntos de salida" (lugar + hora) del editor: una línea "Lugar - HH:MM" por punto
+            'lugar_salida': forms.HiddenInput(),
             'incluye': forms.Textarea(attrs={'rows': 5}),
             'no_incluye': forms.Textarea(attrs={'rows': 4}),
             'color_fecha': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
@@ -34,13 +69,34 @@ class TourForm(forms.ModelForm):
             raise forms.ValidationError('Elige un color válido.')
         return color.lower()
 
+    @property
+    def puntos_iniciales(self):
+        """Filas para el editor: [{'lugar', 'hora' (HH:MM, 24 h)}] de lo guardado o de lo recién enviado."""
+        puntos = []
+        for linea in (self['lugar_salida'].value() or '').splitlines():
+            if linea.strip():
+                lugar, hora = separar_punto_salida(linea)
+                puntos.append({'lugar': lugar or linea.strip(), 'hora': _hora_24(hora)})
+        return puntos
+
+    def clean_lugar_salida(self):
+        """Al menos un punto, y cada uno con su hora."""
+        lineas = [' '.join(l.split()) for l in (self.cleaned_data.get('lugar_salida') or '').splitlines() if l.strip()]
+        if not lineas:
+            raise forms.ValidationError('Agrega al menos un punto de salida con su hora.')
+        sin_lugar = any(not separar_punto_salida(l)[0] for l in lineas)
+        sin_hora = [separar_punto_salida(l)[0] for l in lineas if not separar_punto_salida(l)[1]]
+        if sin_lugar:
+            raise forms.ValidationError('Escribe el lugar de cada punto de salida.')
+        if sin_hora:
+            raise forms.ValidationError('Falta la hora de salida de: ' + ', '.join(sin_hora) + '.')
+        return '\n'.join(lineas)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['costo_frecuente'].required = False
         self.fields['anticipo'].required = False
-        self.fields['lugar_salida'].help_text = (
-            'Un punto por línea con su hora de salida, ej.: Estadio Azteca - 07:00 AM. '
-            'La hora se muestra junto a cada punto en el sitio y en el PDF.')
+        self.fields['lugar_salida'].required = False  # el mensaje lo da clean_lugar_salida
         self.fields['imagen_incluye'].required = False
         self.fields['imagen_itinerario'].required = False
         self.helper = FormHelper()
@@ -49,9 +105,9 @@ class TourForm(forms.ModelForm):
             Fieldset('Información general',
                 Row(Column('titulo', css_class='col-md-8'),
                     Column('duracion', css_class='col-md-4')),
-                Row(Column('inicio_registro', css_class='col-md-4'),
-                    Column('hora_salida', css_class='col-md-4'),
-                    Column('hora_regreso', css_class='col-md-4')),
+                Row(Column('inicio_registro', css_class='col-md-6'),
+                    Column('hora_regreso', css_class='col-md-6')),
+                HTML(PUNTOS_SALIDA_HTML),
                 'lugar_salida',
             ),
             Fieldset('Descripción',

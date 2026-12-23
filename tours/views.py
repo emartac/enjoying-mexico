@@ -116,8 +116,6 @@ class TourDetailView(DetailView):
         ctx['incluye_items'] = renglones(tour.incluye)
         ctx['no_incluye_items'] = renglones(tour.no_incluye)
         ctx['lugares_salida'] = tour.puntos_salida  # [{'lugar', 'hora'}]
-        # Si ningún punto trae su hora, la hora general de salida va junto a la fecha
-        ctx['horas_por_punto'] = any(p['hora'] for p in ctx['lugares_salida'])
         # Carrusel de "Experiencias", debajo del itinerario: fotos con su texto
         ctx['fotos'] = [{'url': img.imagen.url, 'texto': img.texto} for img in tour.carrusel.all()]
         hoy = datetime.date.today()

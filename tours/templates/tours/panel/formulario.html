@@ -211,6 +211,47 @@
   });
 })();
 
+// Puntos de salida: una fila por punto (lugar + hora). Al guardar se escriben en el campo oculto
+// lugar_salida, una línea "Lugar - HH:MM" por punto.
+(function () {
+  var campo = document.querySelector('input[name="lugar_salida"]');
+  var lista = document.getElementById('lista-puntos');
+  var plantilla = document.getElementById('plantilla-punto');
+  if (!campo || !lista || !plantilla) return;
+
+  function agregar(lugar, hora) {
+    var fila = plantilla.content.firstElementChild.cloneNode(true);
+    fila.querySelector('.punto-lugar').value = lugar || '';
+    fila.querySelector('.punto-hora').value = hora || '';
+    fila.querySelector('.quitar-punto').addEventListener('click', function () {
+      fila.remove();
+      if (!lista.querySelector('.punto-fila')) agregar();  // siempre queda al menos una fila
+    });
+    lista.appendChild(fila);
+    return fila;
+  }
+
+  var iniciales = JSON.parse(document.getElementById('puntos-iniciales').textContent || '[]');
+  if (iniciales.length) {
+    iniciales.forEach(function (p) { agregar(p.lugar, p.hora); });
+  } else {
+    agregar();
+  }
+  document.getElementById('btn-add-punto').addEventListener('click', function () {
+    agregar().querySelector('.punto-lugar').focus();
+  });
+
+  campo.form.addEventListener('submit', function () {
+    var lineas = [];
+    lista.querySelectorAll('.punto-fila').forEach(function (fila) {
+      var lugar = fila.querySelector('.punto-lugar').value.replace(/\s+/g, ' ').trim();
+      var hora = fila.querySelector('.punto-hora').value;
+      if (lugar || hora) lineas.push((lugar + ' - ' + hora).trim());
+    });
+    campo.value = lineas.join('\n');
+  });
+})();
+
 // Precios por habitación: agregar filas (Doble → Triple → Cuádruple...)
 (function () {
   var total = document.querySelector('[name="habitaciones-TOTAL_FORMS"]');
