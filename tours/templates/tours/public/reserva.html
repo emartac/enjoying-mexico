@@ -167,13 +167,47 @@
 
 {% block scripts %}
 <script>
+  // Los números se copian sin espacios ni guiones (data-copiar ya viene limpio)
+  function copiarRespaldo(valor) {
+    // Navegadores dentro de WhatsApp/Facebook no siempre permiten navigator.clipboard
+    const campo = document.createElement('textarea');
+    campo.value = valor;
+    campo.setAttribute('readonly', '');
+    campo.style.position = 'fixed';
+    campo.style.opacity = '0';
+    document.body.appendChild(campo);
+    campo.select();
+    campo.setSelectionRange(0, valor.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(campo);
+    return ok ? Promise.resolve() : Promise.reject();
+  }
+  function copiar(valor) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(valor).catch(function () { return copiarRespaldo(valor); });
+    }
+    return copiarRespaldo(valor);
+  }
   document.querySelectorAll('.em-copiar').forEach(function (boton) {
     boton.addEventListener('click', function () {
-      navigator.clipboard.writeText(boton.dataset.copiar).then(function () {
-        const texto = boton.textContent;
+      const texto = boton.textContent;
+      copiar(boton.dataset.copiar).then(function () {
         boton.textContent = '¡Copiado!';
-        setTimeout(function () { boton.textContent = texto; }, 1500);
+      }, function () {
+        boton.textContent = 'Mantén presionado el número';
+      }).then(function () {
+        setTimeout(function () { boton.textContent = texto; }, 1800);
       });
+    });
+  });
+  // Si alguien selecciona el número a mano y lo copia, también va sin espacios ni guiones
+  document.querySelectorAll('.em-dato-pago .valor').forEach(function (valor) {
+    valor.addEventListener('copy', function (evento) {
+      const seleccion = String(window.getSelection());
+      if (!evento.clipboardData || !/^[\d\s-]+$/.test(seleccion.trim())) return;
+      evento.clipboardData.setData('text/plain', seleccion.replace(/[\s-]/g, ''));
+      evento.preventDefault();
     });
   });
 </script>
