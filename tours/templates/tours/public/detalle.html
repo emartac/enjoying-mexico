@@ -98,7 +98,7 @@
 
 {% block contenido %}
 <section class="em-detalle-hero">
-  <img class="em-hero-foto" src="{{ tour.imagen_principal.url }}" alt="{{ tour.titulo }}">
+  <img class="em-hero-foto" src="{{ tour.imagen_principal.url }}" style="object-position: {{ tour.portada_pos_x }}% {{ tour.portada_pos_y }}%;" alt="{{ tour.titulo }}">
   <div class="container pb-4 pt-5">
     <nav aria-label="Ruta" class="em-migas small mb-2"><a href="/">Inicio</a> <span class="mx-1">›</span> <a href="/#tours">Tours</a></nav>
     <h1 class="mb-3">{{ tour.titulo }}</h1>

@@ -483,6 +483,31 @@ class PreciosPorHabitacionTests(EditorDeTourBase):
         self.assertNotContains(resp, 'según habitación')
 
 
+class EncuadrePortadaTests(EditorDeTourBase):
+    def test_guarda_el_encuadre_y_la_portada_lo_usa(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(portada_pos_x='25', portada_pos_y='45'))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.tour.refresh_from_db()
+        self.assertEqual((self.tour.portada_pos_x, self.tour.portada_pos_y), (25, 45))
+        resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertContains(resp, 'object-position: 25% 45%')
+
+    def test_sin_encuadre_queda_centrada(self):
+        self.tour.portada_pos_x, self.tour.portada_pos_y = 10, 90
+        self.tour.save()
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(portada_pos_x='', portada_pos_y=''))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.tour.refresh_from_db()
+        self.assertEqual((self.tour.portada_pos_x, self.tour.portada_pos_y), (50, 50))
+
+    def test_rechaza_valores_fuera_de_rango(self):
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(portada_pos_x='150', portada_pos_y='50'))
+        self.assertEqual(resp.status_code, 200)
+
+
 class FolletoPDFTests(EditorDeTourBase):
     """El PDF completo con fotos de verdad, habitaciones, itinerario y códigos QR."""
 

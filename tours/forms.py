@@ -49,7 +49,7 @@ class TourForm(forms.ModelForm):
             'costo', 'costo_frecuente', 'anticipo',
             'incluye', 'no_incluye',
             'tipo_transporte', 'hotel', 'hotel_url', 'tiempo_traslado',
-            'imagen_principal', 'imagen_index',
+            'imagen_principal', 'portada_pos_x', 'portada_pos_y', 'imagen_index',
             'texto_automatico', 'titulo_tarjeta', 'subtitulo_tarjeta', 'color_fecha', 'sombreado',
             'imagen_incluye', 'imagen_itinerario',
             'activo',
@@ -60,8 +60,18 @@ class TourForm(forms.ModelForm):
             'lugar_salida': forms.HiddenInput(),
             'incluye': forms.Textarea(attrs={'rows': 5}),
             'no_incluye': forms.Textarea(attrs={'rows': 4}),
+            'portada_pos_x': forms.NumberInput(attrs={'min': 0, 'max': 100}),
+            'portada_pos_y': forms.NumberInput(attrs={'min': 0, 'max': 100}),
             'color_fecha': forms.TextInput(attrs={'type': 'color', 'class': 'form-control form-control-color'}),
         }
+
+    def clean_portada_pos_x(self):
+        valor = self.cleaned_data.get('portada_pos_x')
+        return 50 if valor is None else valor
+
+    def clean_portada_pos_y(self):
+        valor = self.cleaned_data.get('portada_pos_y')
+        return 50 if valor is None else valor
 
     def clean_color_fecha(self):
         color = (self.cleaned_data.get('color_fecha') or '').strip()
@@ -101,6 +111,9 @@ class TourForm(forms.ModelForm):
             'Hora aproximada, ej.: 22:30. La fecha se calcula con la duración y cada fecha de salida; '
             'si quieres fijarla (tours de una sola fecha), agrégala: 22:30 26/02/2027.')
         self.fields['imagen_incluye'].required = False
+        # Si se dejan vacíos, la portada queda centrada (50 %)
+        self.fields['portada_pos_x'].required = False
+        self.fields['portada_pos_y'].required = False
         self.fields['imagen_itinerario'].required = False
         self.helper = FormHelper()
         self.helper.form_tag = False
@@ -109,6 +122,8 @@ class TourForm(forms.ModelForm):
             Fieldset('Imágenes',
                 Row(Column('imagen_principal', css_class='col-md-6'),
                     Column('imagen_index', css_class='col-md-6')),
+                Row(Column('portada_pos_x', css_class='col-md-6'),
+                    Column('portada_pos_y', css_class='col-md-6')),
                 'texto_automatico',
                 Row(Column('titulo_tarjeta', css_class='col-md-6'),
                     Column('subtitulo_tarjeta', css_class='col-md-6')),

@@ -1,6 +1,7 @@
 import re
 import unicodedata
 import datetime
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.text import capfirst, slugify
 
@@ -84,6 +85,14 @@ class Tour(models.Model):
     incluye = models.TextField('Incluye', help_text='Un elemento por línea')
     no_incluye = models.TextField('No incluye', help_text='Un elemento por línea')
     imagen_principal = models.ImageField('Imagen principal (portada)', upload_to='tours/principal/')
+    portada_pos_x = models.PositiveSmallIntegerField(
+        'Encuadre horizontal de la portada (%)', default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text='0 = izquierda, 100 = derecha. Decide qué parte se ve en celulares.')
+    portada_pos_y = models.PositiveSmallIntegerField(
+        'Encuadre vertical de la portada (%)', default=50,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text='0 = arriba, 100 = abajo.')
     imagen_index = models.ImageField('Imagen para el índice', upload_to='tours/index/')
     texto_automatico = models.BooleanField(
         'Poner logo, título y fecha sobre la imagen del índice', default=True,
