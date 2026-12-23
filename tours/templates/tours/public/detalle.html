@@ -156,23 +156,6 @@
         </div>
       </section>
 
-
-      <section class="em-bloque">
-        <div class="row g-4">
-          <div class="{% if no_incluye_items %}col-md-6{% else %}col-12{% endif %}">
-            <h2>Incluye</h2>
-            <ul class="em-lista-check">{% for item in incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
-          </div>
-          {% if no_incluye_items %}
-          <div class="col-md-6">
-            <h2>No incluye</h2>
-            <ul class="em-lista-check em-lista-no">{% for item in no_incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
-          </div>
-          {% endif %}
-        </div>
-        {% if tour.imagen_incluye %}<img src="{{ tour.imagen_incluye.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
-      </section>
-
       {% if dias_itinerario or tour.tipo_transporte or tour.hotel or tour.tiempo_traslado %}
       <section class="em-bloque">
         <div class="em-desplegable">
@@ -244,18 +227,25 @@
       </section>
       {% endif %}
 
-      <section class="em-bloque mb-0">
-        <div class="p-4 rounded-4" style="background: var(--em-crema);">
-          <h2 class="h5"><i class="bi bi-info-circle me-1" style="color: var(--em-rosa);"></i>Antes de apartar</h2>
-          <ul class="small text-secondary mb-0">
-            <li>Tu lugar queda apartado con el anticipo indicado.</li>
-            <li>La fecha límite de liquidación es 7 días antes del viaje.</li>
-            <li>El pase de abordar se expide al realizar la liquidación del viaje; preséntalo en digital con una identificación oficial.</li>
-            <li>Al recibir tu reserva, por favor verifica que tus datos estén correctos.</li>
-            <li>Las reservaciones no son reagendables.</li>
-            <li class="mb-0">Una vez realizada tu reservación aceptas la política de cancelaciones, términos y condiciones disponibles en: <a href="/terminos.html">www.enjoyingmexico.org/terminos.html</a></li>
-          </ul>
+      <section class="em-bloque">
+        <div class="row g-4">
+          <div class="{% if no_incluye_items %}col-md-6{% else %}col-12{% endif %}">
+            <h2>Incluye</h2>
+            <ul class="em-lista-check">{% for item in incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
+          </div>
+          {% if no_incluye_items %}
+          <div class="col-md-6">
+            <h2>No incluye</h2>
+            <ul class="em-lista-check em-lista-no">{% for item in no_incluye_items %}<li>{{ item|capfirst }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
         </div>
+        {% if tour.imagen_incluye %}<img src="{{ tour.imagen_incluye.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
+      </section>
+
+      {# En computadora "Antes de apartar" va aquí; en celular, después del recuadro de precios #}
+      <section class="em-bloque mb-0 d-none d-lg-block">
+        {% include 'tours/public/_antes_de_apartar.html' %}
       </section>
     </div>
 
@@ -321,6 +311,9 @@
           </div>
         </details>
       </aside>
+      <section class="d-lg-none mt-4">
+        {% include 'tours/public/_antes_de_apartar.html' %}
+      </section>
     </div>
   </div>
 </div>
