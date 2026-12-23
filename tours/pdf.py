@@ -198,6 +198,30 @@ class PDFTour(FPDF):
         self.image(str(LOGO_PDF), x=ANCHO - MARGEN - 34, y=y - 5, w=34)
         return y + 17
 
+    ALTO_TITULO_SECCION = 31
+
+    def seccion(self, y, titulo, ceja, alto_minimo=40):
+        """Empieza una sección: sigue en la misma página (con su título y una línea arriba) si caben
+        el título y al menos `alto_minimo` de contenido; si no, en una página nueva. Así no quedan
+        medias hojas en blanco entre secciones."""
+        if y is None or y + self.ALTO_TITULO_SECCION + alto_minimo > LIMITE:
+            return self.nueva_pagina(titulo, ceja)
+        y += 4
+        self.set_draw_color(*BORDE)
+        self.set_line_width(.3)
+        self.line(MARGEN, y, ANCHO - MARGEN, y)
+        y += 6
+        self.set_font('Kaushan', '', 13)
+        self.set_text_color(*ROSA)
+        self.set_xy(MARGEN, y)
+        self.cell(CONTENIDO, 6, ceja)
+        y += 6
+        self.set_font('Poppins', 'B', 18)
+        self.set_text_color(*TINTA)
+        self.set_xy(MARGEN, y)
+        self.cell(CONTENIDO, 9, titulo)
+        return y + 15
+
     def lineas(self, ancho, alto_linea, texto):
         return len(self.multi_cell(ancho, alto_linea, texto, dry_run=True, output=MethodReturnValue.LINES))
 
@@ -457,7 +481,7 @@ class PDFTour(FPDF):
                 self.texto_en(x + 21, y + 9, ancho_valor, 5, valor)
             y += alto + 4
         y += 4
-        self.descripcion(y)
+        return self.descripcion(y)
 
     def descripcion(self, y):
         """Recuadro crema con la descripción; si no cabe, va en su propia página."""
@@ -489,19 +513,20 @@ class PDFTour(FPDF):
         self.set_font('Poppins', '', tam)
         self.set_text_color(*GRIS)
         self.texto_en(MARGEN + 8, fin, ancho, tam * .53, tour.descripcion, 'J')
+        return y + alto + 2
 
     # ── 3. Itinerario en línea de tiempo ────────────────────────────────────
-    def itinerario(self):
+    def itinerario(self, y=None):
         fotos = list(self.fotos)
         if not self.dias and not fotos:
-            return
-        y = self.nueva_pagina('Itinerario', ceja='Disfruta')
+            return y
+        y = self.seccion(y, 'Itinerario', 'Disfruta', alto_minimo=48)
         x_linea = MARGEN + 4
         x_texto = MARGEN + 13
         hay_fotos = bool(fotos)
-        ancho_foto = CONTENIDO * .4
-        alto_foto = ancho_foto * .68
-        ancho_texto = (CONTENIDO * .56 - 13) if hay_fotos else CONTENIDO - 13
+        ancho_foto = CONTENIDO * .36
+        alto_foto = ancho_foto * .62
+        ancho_texto = (CONTENIDO * .6 - 13) if hay_fotos else CONTENIDO - 13
 
         for n, dia in enumerate(self.dias):
             foto = fotos.pop(0) if fotos else None
@@ -510,8 +535,8 @@ class PDFTour(FPDF):
             alto_texto = 7 + (self.lineas(ancho_texto, 5.4, dia['titulo']) * 5.4 + 1 if dia['titulo'] else 0)
             self.set_font('Poppins', '', 10)
             alto_texto += sum(self.lineas(ancho_texto - 5, 5, a) * 5 + 1.6 for a in dia['actividades'])
-            alto = max(alto_texto, alto_foto + 2 if foto else 0) + 9
-            if y + min(alto, 40) > LIMITE:
+            alto = max(alto_texto, alto_foto + 2 if foto else 0) + 7
+            if y + min(alto, max(40, alto_foto + 2 if foto else 0)) > LIMITE:  # la foto del día no se sale
                 y = self.nueva_pagina('Itinerario', ceja='Disfruta')
             inicio = y
 
@@ -547,13 +572,14 @@ class PDFTour(FPDF):
             if foto and y < inicio + alto_foto + 2:
                 y = inicio + alto_foto + 2
             if n < len(self.dias) - 1:
-                self.linea_tiempo(x_linea, inicio, y + 9)
-            y += 9
+                self.linea_tiempo(x_linea, inicio, y + 7)
+            y += 7
 
         if fotos:
             y = self.galeria(fotos, y)
         if self.dias and y + 8 <= LIMITE:
-            self.nota(y, 'Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.')
+            y = self.nota(y, 'Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.') + 2
+        return y
 
     def linea_tiempo(self, x, desde, hasta):
         self.set_draw_color(*BORDE)
@@ -596,11 +622,10 @@ class PDFTour(FPDF):
         return y
 
     # ── 4. Qué incluye y puntos de salida ───────────────────────────────────
-    def incluye(self):
+    def incluye(self, y=None):
         tour = self.tour
         incluye = renglones(tour.incluye)
         no_incluye = renglones(tour.no_incluye)
-        y = self.nueva_pagina('¿Qué incluye tu viaje?', ceja='Todo listo')
         ancho = (CONTENIDO - 8) / 2
 
         def alto_lista(items, ancho_texto):
@@ -609,7 +634,11 @@ class PDFTour(FPDF):
 
         alto_inc = alto_lista(incluye, ancho - 18)
         alto_no = alto_lista(no_incluye, ancho - 18) if no_incluye else 0
-        if no_incluye and max(alto_inc, alto_no) <= LIMITE - y - 30:
+        # Las dos tarjetas lado a lado si caben (aquí o en una página nueva); si no, en lista corrida
+        alto_tarjetas = max(alto_inc, alto_no)
+        y = self.seccion(y, '¿Qué incluye tu viaje?', 'Todo listo',
+                         alto_minimo=alto_tarjetas if no_incluye and alto_tarjetas < 150 else 40)
+        if no_incluye and alto_tarjetas <= LIMITE - y:
             alto = max(alto_inc, alto_no)
             self.lista_en_tarjeta(incluye, MARGEN, y, ancho, alto, incluido=True)
             self.lista_en_tarjeta(no_incluye, MARGEN + ancho + 8, y, ancho, alto, incluido=False)
@@ -619,7 +648,7 @@ class PDFTour(FPDF):
             if no_incluye:
                 y = self.lista_corrida(no_incluye, y + 4, incluido=False)
             y += 6
-        self.puntos_salida(y)
+        return self.puntos_salida(y)
 
     def lista_en_tarjeta(self, items, x, y, ancho, alto, incluido):
         self.tarjeta(x, y, ancho, alto, fondo=VERDE_CLARO if incluido else ROJO_CLARO, borde=None, radio=5)
@@ -667,7 +696,7 @@ class PDFTour(FPDF):
         horarios = [(e, v) for e, v in (('Registro', tour.inicio_registro), ('Salida', tour.hora_salida),
                                         ('Regreso', tour.hora_regreso)) if v]
         if not puntos and not horarios:
-            return
+            return y
         if y + 40 > LIMITE:
             y = self.nueva_pagina('Puntos de salida', ceja='Nos vemos en')
         else:
@@ -707,11 +736,13 @@ class PDFTour(FPDF):
             self.set_draw_color(*BORDE)
             self.set_line_width(.3)
             self.line(MARGEN + 11, y - 2, ANCHO - MARGEN, y - 2)
+        return y + 4
 
     # ── 5. Precios, anticipo, meses y cuentas ───────────────────────────────
-    def precios(self):
+    def precios(self, y=None):
         tour = self.tour
-        y = self.nueva_pagina('Precios', ceja='Por persona')
+        alto_precio = (50 if any(h.costo_frecuente for h in self.habitaciones) else 41) if self.habitaciones else 34
+        y = self.seccion(y, 'Precios', 'Por persona', alto_minimo=alto_precio + 30)
         y = self.tarjetas_habitacion(y) if self.habitaciones else self.precio_general(y)
         con_frecuente = tour.costo_frecuente or any(h.costo_frecuente for h in self.habitaciones)
         if con_frecuente:
@@ -1014,10 +1045,10 @@ class PDFTour(FPDF):
 
     def generar(self):
         self.portada()
-        self.vistazo()
-        self.itinerario()
-        self.incluye()
-        self.precios()
+        y = self.vistazo()
+        y = self.itinerario(y)
+        y = self.incluye(y)
+        self.precios(y)
         self.cierre()
         return bytes(self.output())
 
