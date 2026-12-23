@@ -29,7 +29,10 @@
   .em-experiencias .carousel-control-prev-icon, .em-experiencias .carousel-control-next-icon {
     background-color: var(--em-rosa); border-radius: 50%; background-size: 50%; width: 2.2rem; height: 2.2rem; }
 
-  .em-puntos li { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; border-bottom: 1px dashed #EADFD3; }
+  /* Número, lugar y hora juntos; las horas quedan alineadas justo después del lugar más largo */
+  .em-puntos { display: grid; grid-template-columns: auto minmax(0, max-content) auto 1fr; column-gap: .75rem; }
+  .em-puntos li { display: grid; grid-column: 1 / -1; grid-template-columns: auto auto auto 1fr; grid-template-columns: subgrid;
+                  align-items: center; padding: .35rem 0; column-gap: .75rem; border-bottom: 1px dashed #EADFD3; }
   .em-puntos li:last-child { border-bottom: 0; }
   .em-punto-num { width: 22px; height: 22px; border-radius: 50%; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro);
                   font-weight: 700; font-size: .72rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -136,7 +139,7 @@
             <div class="etiqueta mb-1"><i class="bi bi-geo-alt me-1"></i>Puntos de salida</div>
             <ul class="list-unstyled mb-0 em-puntos">
               {% for punto in lugares_salida %}
-              <li><span class="em-punto-num">{{ forloop.counter }}</span><span class="flex-grow-1">{{ punto.lugar|capfirst }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
+              <li><span class="em-punto-num">{{ forloop.counter }}</span><span>{{ punto.lugar|capfirst }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
               {% endfor %}
             </ul>
           </div>
