@@ -42,7 +42,7 @@
 
   .em-bloque { margin-bottom: 2.75rem; }
   .em-bloque h2 { font-size: 1.45rem; margin-bottom: 1rem; }
-  .em-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; }
+  .em-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
   .em-dato { background: var(--em-crema); border-radius: 12px; padding: .9rem 1rem; }
   .em-dato .etiqueta { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--em-gris); }
   .em-dato .valor { font-weight: 600; }
@@ -121,9 +121,14 @@
         <h2>Datos del viaje</h2>
         <div class="em-datos">
           {% if tour.duracion %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-clock me-1"></i>Duración</div><div class="valor">{{ tour.duracion }}</div></div>{% endif %}
-          {% if tour.inicio_registro %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-person-check me-1"></i>Registro</div><div class="valor">{{ tour.inicio_registro }}</div></div>{% endif %}
-          {% if tour.hora_salida %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-bus-front me-1"></i>Salida</div><div class="valor">{{ tour.hora_salida }}</div></div>{% endif %}
-          {% if tour.hora_regreso %}<div class="em-dato"><div class="etiqueta"><i class="bi bi-house-door me-1"></i>Regreso</div><div class="valor">{{ tour.hora_regreso }}</div></div>{% endif %}
+          {# Salida: la fecha (o fechas); la hora va en cada punto de salida #}
+          <div class="em-dato"><div class="etiqueta"><i class="bi bi-calendar-event me-1"></i>Salida</div>
+            <div class="valor">
+              {% if proximas|length == 1 %}{{ proximas.0|date:"l j \d\e F \d\e Y"|capfirst }}
+              {% else %}{% for f in proximas|slice:":4" %}{{ f|date:"j \d\e F" }}{% if not forloop.last %}, {% endif %}{% empty %}Próximamente{% endfor %}{% if proximas|length > 4 %} y más{% endif %}{% endif %}
+              {% if tour.hora_salida and not horas_por_punto %}<span class="text-secondary fw-normal"> · {{ tour.hora_salida }}</span>{% endif %}
+            </div>
+          </div>
         </div>
         {% if lugares_salida %}
         <h3 class="h6 mt-4 mb-2"><i class="bi bi-geo-alt-fill me-1" style="color: var(--em-rosa);"></i>Puntos de salida</h3>
@@ -132,6 +137,11 @@
           <li><span class="em-punto-num">{{ forloop.counter }}</span><span class="flex-grow-1">{{ punto.lugar|capfirst }}</span>{% if punto.hora %}<span class="em-punto-hora"><i class="bi bi-clock me-1"></i>{{ punto.hora }}</span>{% endif %}</li>
           {% endfor %}
         </ul>
+        {% endif %}
+        {% if tour.hora_regreso %}
+        <div class="em-datos mt-4">
+          <div class="em-dato"><div class="etiqueta"><i class="bi bi-house-door me-1"></i>Regreso</div><div class="valor">{{ tour.hora_regreso }}</div></div>
+        </div>
         {% endif %}
       </section>
 
@@ -229,7 +239,6 @@
           <ul class="small text-secondary mb-2">
             <li>Tu lugar queda apartado con el anticipo indicado y puedes liquidar hasta 7 días antes de la salida.</li>
             <li>Al liquidar recibes tu pase de abordar por correo; preséntalo en digital con una identificación oficial.</li>
-            <li>Los asientos se eligen al abordar, por orden de llegada al punto de reunión.</li>
           </ul>
           <a href="/terminos.html" class="small">Ver términos y condiciones completos</a>
         </div>

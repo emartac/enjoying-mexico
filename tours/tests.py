@@ -167,9 +167,22 @@ class PuntosDeSalidaTests(TestCase):
         ])
         resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
         self.assertContains(resp, '07:15 AM')
+        # Datos del viaje: sin registro; "Salida" lleva la fecha y la hora va en cada punto
+        from django.template.defaultfilters import capfirst, date as formato_fecha
+        self.assertNotContains(resp, 'Registro')
+        self.assertNotContains(resp, '07:00 AM')  # la hora general no se repite: cada punto trae la suya
+        self.assertTrue(resp.context['horas_por_punto'])
+        salida = capfirst(formato_fecha(HOY + datetime.timedelta(days=5), r'l j \d\e F \d\e Y'))
+        self.assertContains(resp, salida)
         # El filtro de la portada usa solo el lugar, sin la hora
         resp = self.client.get(reverse('tours:index'))
         self.assertEqual(resp.context['tours'][0].salidas, ['Estadio Azteca', 'Metro Tepalcates', 'Sin hora'])
+
+        # Si ningún punto trae hora, la hora general va junto a la fecha
+        sin_horas = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)], salidas='Metro Chabacano')
+        resp = self.client.get(reverse('tours:detalle', args=[sin_horas.slug]))
+        self.assertFalse(resp.context['horas_por_punto'])
+        self.assertContains(resp, '· 07:00 AM')
 
     def test_textos_capturados_en_minusculas_empiezan_con_mayuscula(self):
         tour = crear_tour('Bernal', [HOY + datetime.timedelta(days=5)],
