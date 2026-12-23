@@ -105,6 +105,18 @@ class TourForm(forms.ModelForm):
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.layout = Layout(
+            # Hasta arriba, a la altura de la vista previa de la tarjeta (columna derecha)
+            Fieldset('Imágenes',
+                Row(Column('imagen_principal', css_class='col-md-6'),
+                    Column('imagen_index', css_class='col-md-6')),
+                'texto_automatico',
+                Row(Column('titulo_tarjeta', css_class='col-md-6'),
+                    Column('subtitulo_tarjeta', css_class='col-md-6')),
+                Row(Column('color_fecha', css_class='col-md-6'),
+                    Column('sombreado', css_class='col-md-6')),
+                Row(Column('imagen_incluye', css_class='col-md-6'),
+                    Column('imagen_itinerario', css_class='col-md-6')),
+            ),
             Fieldset('Información general',
                 Row(Column('titulo', css_class='col-md-8'),
                     Column('duracion', css_class='col-md-4')),
@@ -133,17 +145,6 @@ class TourForm(forms.ModelForm):
                     Column('tiempo_traslado', css_class='col-md-6')),
                 Row(Column('hotel', css_class='col-md-6'),
                     Column('hotel_url', css_class='col-md-6')),
-            ),
-            Fieldset('Imágenes',
-                Row(Column('imagen_principal', css_class='col-md-6'),
-                    Column('imagen_index', css_class='col-md-6')),
-                'texto_automatico',
-                Row(Column('titulo_tarjeta', css_class='col-md-6'),
-                    Column('subtitulo_tarjeta', css_class='col-md-6')),
-                Row(Column('color_fecha', css_class='col-md-6'),
-                    Column('sombreado', css_class='col-md-6')),
-                Row(Column('imagen_incluye', css_class='col-md-6'),
-                    Column('imagen_itinerario', css_class='col-md-6')),
             ),
             'activo',
         )
