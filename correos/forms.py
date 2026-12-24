@@ -7,13 +7,21 @@ class CampaniaForm(forms.ModelForm):
     class Meta:
         model = Campania
         fields = ['asunto', 'titulo', 'mensaje', 'imagen', 'boton_texto', 'boton_url',
-                  'solo_frecuentes', 'solo_tingo', 'quitar_no_deseados']
+                  'grupo', 'solo_frecuentes', 'quitar_no_deseados']
         widgets = {
+            'grupo': forms.RadioSelect,
             'asunto': forms.TextInput(attrs={'placeholder': 'Ej.: ¡Nuevas salidas a Chiapas, {nombre}!'}),
             'titulo': forms.TextInput(attrs={'placeholder': 'Ej.: Vive Chiapas en Semana Santa'}),
             'mensaje': forms.Textarea(attrs={'rows': 10, 'placeholder': 'Hola {nombre}:\n\nTe compartimos nuestras próximas salidas…'}),
             'boton_url': forms.URLInput(attrs={'placeholder': 'https://…'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['grupo'].required = False  # sin elegir = Todos
+
+    def clean_grupo(self):
+        return self.cleaned_data.get('grupo') or Campania.TODOS
 
     def clean(self):
         datos = super().clean()

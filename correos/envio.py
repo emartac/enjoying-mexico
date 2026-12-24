@@ -14,16 +14,21 @@ LOTE = 10  # correos por cada vuelta del envío (cada vuelta es una petición co
 _SAL_BAJA = 'correos.baja'
 
 
-def destinatarios(solo_frecuentes=False, solo_tingo=False, quitar_no_deseados=True):
-    """Clientes con correo que no se han dado de baja, según los filtros elegidos."""
+def destinatarios(solo_frecuentes=False, grupo='todos', quitar_no_deseados=True):
+    """Clientes con correo que no se han dado de baja, según los filtros elegidos.
+
+    grupo: 'todos', 'enjoying' (los que no son de Tingo) o 'tingo'.
+    """
     qs = (Cliente.objects.filter(recibe_publicidad=True)
           .exclude(email__isnull=True).exclude(email=''))
     if quitar_no_deseados:
         qs = qs.exclude(no_deseado=True)
     if solo_frecuentes:
         qs = qs.filter(viajero_frecuente=True)
-    if solo_tingo:
+    if grupo == 'tingo':
         qs = qs.filter(es_tingo=True)
+    elif grupo == 'enjoying':
+        qs = qs.filter(es_tingo=False)
     return qs.order_by('apellido', 'nombre')
 
 

@@ -820,7 +820,8 @@ class CalificacionGoogleEnDetalleTests(TestCase):
             resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
         self.assertContains(resp, 'class="em-google-calif')
         self.assertContains(resp, '<strong>4.9</strong>')
-        self.assertContains(resp, 'Enjoying México en Google · 120 reseñas')
+        self.assertContains(resp, '<span class="em-google-total">(120)</span>')
+        self.assertContains(resp, 'title="Calificación de Enjoying México en Google"')
         self.assertContains(resp, 'href="https://maps.google.com/enjoying"')
 
     def test_sin_datos_de_google_no_aparece(self):

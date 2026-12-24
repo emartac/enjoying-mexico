@@ -19,9 +19,11 @@ class Campania(models.Model):
     boton_texto = models.CharField('Texto del botón', max_length=60, blank=True, help_text='Ej.: Ver el tour')
     boton_url = models.URLField('Enlace del botón', blank=True, help_text='Ej.: la página del tour en el sitio.')
 
-    # Destinatarios: sin marcar nada van todos los clientes con correo
+    # Destinatarios: con "Todos" y sin marcar nada van todos los clientes con correo
+    TODOS, ENJOYING, TINGO = 'todos', 'enjoying', 'tingo'
+    GRUPOS = [(TODOS, 'Todos'), (ENJOYING, 'Solo Enjoying (sin Tingo)'), (TINGO, 'Solo Tingo')]
+    grupo = models.CharField('Clientes', max_length=10, choices=GRUPOS, default=TODOS)
     solo_frecuentes = models.BooleanField('Solo viajeros frecuentes', default=False)
-    solo_tingo = models.BooleanField('Solo clientes Tingo', default=False)
     quitar_no_deseados = models.BooleanField('Quitar a los clientes no deseados', default=True)
 
     estado = models.CharField('Estado', max_length=10, choices=ESTADOS, default=BORRADOR)
@@ -40,17 +42,15 @@ class Campania(models.Model):
 
     def destinatarios(self):
         from .envio import destinatarios
-        return destinatarios(self.solo_frecuentes, self.solo_tingo, self.quitar_no_deseados)
+        return destinatarios(self.solo_frecuentes, self.grupo, self.quitar_no_deseados)
 
     @property
     def filtros_texto(self):
-        partes = []
+        quienes = {self.TODOS: 'Todos los clientes', self.ENJOYING: 'Clientes Enjoying (sin Tingo)',
+                   self.TINGO: 'Clientes Tingo'}.get(self.grupo, 'Todos los clientes')
         if self.solo_frecuentes:
-            partes.append('viajeros frecuentes')
-        if self.solo_tingo:
-            partes.append('clientes Tingo')
-        texto = 'Solo ' + ' y '.join(partes) if partes else 'Todos los clientes'
-        return texto + (', sin no deseados' if self.quitar_no_deseados else ', incluyendo no deseados')
+            quienes += ', solo viajeros frecuentes'
+        return quienes + (', sin no deseados' if self.quitar_no_deseados else ', incluyendo no deseados')
 
     def contadores(self):
         return self.envios.aggregate(

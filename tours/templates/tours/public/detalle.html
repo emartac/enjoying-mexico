@@ -95,10 +95,13 @@
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
   .em-fecha-opcion { font-size: .8rem; padding: .3rem .75rem; }
-  .em-google-calif { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; font-size: .85rem;
-                     color: var(--em-tinta); text-decoration: none; background: #FFF8E6; border-radius: 10px; padding: .5rem .8rem; }
-  .em-google-calif:hover { color: var(--em-tinta); background: #FFF1CC; }
-  .em-google-calif span:last-child { color: var(--em-gris); }
+  /* Calificación de Google: una línea chica debajo del precio */
+  .em-google-calif { display: inline-flex; align-items: center; gap: .3rem; font-size: .82rem; color: var(--em-tinta);
+                     text-decoration: none; margin-bottom: .75rem; }
+  .em-google-calif:hover { color: var(--em-tinta); }
+  .em-google-calif:hover .em-google { text-decoration: underline; }
+  .em-google-total { color: var(--em-gris); }
+  .em-google { font-weight: 700; letter-spacing: -.02em; }
   .em-estrellas { color: #FBBC04; letter-spacing: .05em; }
 
   /* Barra fija en celular y tableta: precio y apartar siempre a la mano. Se esconde
@@ -289,10 +292,13 @@
         {% endif %}
         {% if google %}
         {# Calificación de la agencia (no del tour): las reseñas de Google son del negocio completo #}
-        <a class="em-google-calif mb-3" href="{{ google.url }}" target="_blank" rel="noopener">
+        <a class="em-google-calif" href="{{ google.url }}" target="_blank" rel="noopener"
+           title="Calificación de Enjoying México en Google" aria-label="Calificación de Enjoying México en Google: {{ google.calificacion|floatformat:1 }}{% if google.total %}, {{ google.total }} reseñas{% endif %}">
           <span class="em-estrellas" aria-hidden="true">★</span>
           <strong>{{ google.calificacion|floatformat:1 }}</strong>
-          <span>Enjoying México en Google{% if google.total %} · {{ google.total }} reseñas{% endif %}</span>
+          {% if google.total %}<span class="em-google-total">({{ google.total }})</span>{% endif %}
+          <span class="em-google-total">·</span>
+          <span class="em-google"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC04">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>
         </a>
         {% endif %}
         {% if habitaciones %}

@@ -30,10 +30,15 @@ class DestinatariosTests(TestCase):
         self.assertEqual(self.nombres(), ['Ana', 'Beto', 'Caro', 'Gabi'])
         self.assertEqual(self.nombres(quitar_no_deseados=False), ['Ana', 'Beto', 'Caro', 'Dani', 'Gabi'])
 
-    def test_solo_frecuentes_y_solo_tingo(self):
+    def test_solo_frecuentes_y_grupos(self):
         self.assertEqual(self.nombres(solo_frecuentes=True), ['Beto', 'Gabi'])
-        self.assertEqual(self.nombres(solo_tingo=True), ['Caro', 'Gabi'])
-        self.assertEqual(self.nombres(solo_frecuentes=True, solo_tingo=True), ['Gabi'])
+        self.assertEqual(self.nombres(grupo='tingo'), ['Caro', 'Gabi'])
+        self.assertEqual(self.nombres(solo_frecuentes=True, grupo='tingo'), ['Gabi'])
+
+    def test_solo_enjoying_quita_a_los_de_tingo(self):
+        self.assertEqual(self.nombres(grupo='enjoying'), ['Ana', 'Beto'])
+        self.assertEqual(self.nombres(grupo='enjoying', solo_frecuentes=True), ['Beto'])
+        self.assertEqual(self.nombres(grupo='enjoying', quitar_no_deseados=False), ['Ana', 'Beto', 'Dani'])
 
 
 class CorreosMasivosTests(TestCase):
@@ -65,6 +70,19 @@ class CorreosMasivosTests(TestCase):
         self.assertEqual(self.client.get(url, {'quitar_no_deseados': '1'}).json()['total'], 2)
         self.assertEqual(self.client.get(url, {'quitar_no_deseados': '0'}).json()['total'], 3)
         self.assertEqual(self.client.get(url, {'solo_frecuentes': '1', 'quitar_no_deseados': '1'}).json()['total'], 1)
+        cliente('Caro', 'caro@x.com', es_tingo=True)
+        self.assertEqual(self.client.get(url, {'grupo': 'enjoying', 'quitar_no_deseados': '1'}).json()['total'], 2)
+        self.assertEqual(self.client.get(url, {'grupo': 'tingo', 'quitar_no_deseados': '1'}).json()['total'], 1)
+
+    def test_formulario_por_defecto_todos_y_sin_no_deseados(self):
+        resp = self.client.get(reverse('correos:nueva'))
+        self.assertContains(resp, 'Solo Enjoying (sin Tingo)')
+        form = resp.context['form']
+        self.assertEqual(form['grupo'].value(), 'todos')
+        self.assertTrue(form['quitar_no_deseados'].value())
+        campania = self.crear(grupo='enjoying')
+        self.assertEqual(campania.grupo, 'enjoying')
+        self.assertEqual(campania.filtros_texto, 'Clientes Enjoying (sin Tingo), sin no deseados')
 
     def test_boton_necesita_texto_y_enlace(self):
         resp = self.client.post(reverse('correos:nueva'), {'asunto': 'A', 'mensaje': 'B', 'boton_texto': 'Ver'})

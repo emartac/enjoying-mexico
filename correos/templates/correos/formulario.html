@@ -28,9 +28,9 @@
       <div class="card shadow-sm mb-3">
         <div class="card-header fw-semibold"><i class="bi bi-people me-1"></i>¿A quién se envía?</div>
         <div class="card-body">
-          <p class="small text-muted">Sin marcar ningún "Solo…" se envía a todos los clientes con correo.</p>
+          <p class="small text-muted">Con "Todos" y sin marcar "Solo viajeros frecuentes" se envía a todos los clientes con correo.</p>
+          {{ form.grupo|as_crispy_field }}
           {{ form.solo_frecuentes|as_crispy_field }}
-          {{ form.solo_tingo|as_crispy_field }}
           {{ form.quitar_no_deseados|as_crispy_field }}
           <div class="alert alert-info py-2 mb-0 small" id="conteo">
             <div><strong id="conteo-total">…</strong> clientes recibirán este correo.</div>
@@ -52,13 +52,15 @@
 <script>
 // Cuántos clientes lo recibirían con los filtros marcados
 (function () {
-  var campos = ['solo_frecuentes', 'solo_tingo', 'quitar_no_deseados'];
+  var campos = ['solo_frecuentes', 'quitar_no_deseados'];
   function actualizar() {
     var params = new URLSearchParams();
     campos.forEach(function (c) {
       var casilla = document.querySelector('[name="' + c + '"]');
       params.set(c, casilla && casilla.checked ? '1' : '0');
     });
+    var grupo = document.querySelector('[name="grupo"]:checked');
+    params.set('grupo', grupo ? grupo.value : 'todos');
     fetch('{% url "correos:contar" %}?' + params.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -67,9 +69,8 @@
           d.muestra.length ? d.muestra.join(', ') + (d.total > d.muestra.length ? '…' : '') : '';
       });
   }
-  campos.forEach(function (c) {
-    var casilla = document.querySelector('[name="' + c + '"]');
-    if (casilla) casilla.addEventListener('change', actualizar);
+  document.querySelectorAll('[name="solo_frecuentes"], [name="quitar_no_deseados"], [name="grupo"]').forEach(function (campo) {
+    campo.addEventListener('change', actualizar);
   });
   actualizar();
 })();

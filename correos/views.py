@@ -57,7 +57,7 @@ def editar(request, pk):
 def contar(request):
     """Cuántos clientes recibirían el correo con los filtros marcados (para el formulario)."""
     si = lambda campo: request.GET.get(campo) in ('1', 'true', 'on')
-    qs = destinatarios(si('solo_frecuentes'), si('solo_tingo'), si('quitar_no_deseados'))
+    qs = destinatarios(si('solo_frecuentes'), request.GET.get('grupo', 'todos'), si('quitar_no_deseados'))
     muestra = [f'{c.nombre} {c.apellido}' for c in qs[:6]]
     return JsonResponse({'total': qs.count(), 'muestra': muestra})
 
@@ -185,7 +185,7 @@ def duplicar(request, pk):
     copia = Campania.objects.create(
         asunto=original.asunto, titulo=original.titulo, mensaje=original.mensaje, imagen=original.imagen.name,
         boton_texto=original.boton_texto, boton_url=original.boton_url, solo_frecuentes=original.solo_frecuentes,
-        solo_tingo=original.solo_tingo, quitar_no_deseados=original.quitar_no_deseados, creada_por=request.user)
+        grupo=original.grupo, quitar_no_deseados=original.quitar_no_deseados, creada_por=request.user)
     messages.success(request, 'Se creó una copia como borrador.')
     return redirect('correos:editar', pk=copia.pk)
 
