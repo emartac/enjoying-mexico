@@ -66,17 +66,19 @@
   .em-dia ul { color: var(--em-gris); padding-left: 1.1rem; margin: 0; }
   .em-dia-semana { color: var(--em-gris); font-weight: 500; }
 
-  /* Itinerario desplegable */
+  /* Itinerario: encabezado rosa, primer día a la vista y botón para ver los demás */
   .em-desplegable { border: 1px solid var(--em-borde); border-radius: var(--em-radio); overflow: hidden; background: #fff; }
-  .em-desplegable-boton { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-                          text-align: left; border: 0; padding: 1.1rem 1.4rem; background: var(--em-rosa); color: #fff; }
-  .em-desplegable-boton:hover { background: var(--em-rosa-oscuro); }
-  .em-desplegable-boton:focus-visible { outline: 3px solid var(--em-rosa-claro); outline-offset: -3px; }
+  .em-itinerario-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+                          padding: 1.1rem 1.4rem; background: var(--em-rosa); color: #fff; }
   .em-desplegable-titulo { display: block; font-family: 'Caveat', cursive; font-weight: 700; font-size: 2rem; line-height: 1; }
-  .em-desplegable-sub { display: block; font-size: .85rem; font-weight: 500; opacity: .9; margin-top: .2rem; }
-  .em-desplegable-icono { font-size: 1.5rem; transition: transform .25s; }
-  .em-desplegable-boton:not(.collapsed) .em-desplegable-icono { transform: rotate(45deg); }
+  .em-desplegable-sub { display: block; font-size: .85rem; font-weight: 500; opacity: .95; margin-top: .2rem; }
+  .em-desplegable-icono { font-size: 1.5rem; }
   .em-desplegable-cuerpo { padding: 1.5rem 1.4rem; }
+  .em-itinerario-mas { display: block; width: 100%; border: 2px dashed var(--em-rosa-claro); background: #fff; color: var(--em-rosa);
+                       font-weight: 600; border-radius: 12px; padding: .65rem 1rem; }
+  .em-itinerario-mas:hover { background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); }
+  .em-itinerario-mas:focus-visible { outline: 3px solid var(--em-rosa); outline-offset: 2px; }
+  .em-itinerario-mas.collapsed .menos, .em-itinerario-mas:not(.collapsed) .mas { display: none; }
   .em-datos-viaje { display: grid; gap: .9rem; margin: 0 0 1.75rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--em-borde); }
   .em-datos-viaje dt { font-weight: 600; font-size: .9rem; }
   .em-datos-viaje dt i { color: var(--em-rosa); margin-right: .4rem; }
@@ -179,41 +181,60 @@
       </section>
 
       {% if dias_itinerario or tour.tipo_transporte or tour.hotel or tour.tiempo_traslado %}
-      <section class="em-bloque">
+      {# Itinerario: el primer día siempre a la vista; los demás (si hay) se despliegan con un botón #}
+      {% with n=dias_itinerario|length %}
+      <section class="em-bloque" id="itinerario-detalle">
         <div class="em-desplegable">
-          <button class="em-desplegable-boton collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#itinerario-detalle"
-                  aria-expanded="false" aria-controls="itinerario-detalle">
+          <div class="em-itinerario-cabeza">
             <span>
               <span class="em-desplegable-titulo">Itinerario</span>
-              <span class="em-desplegable-sub">Da clic para ver los detalles del viaje</span>
+              <span class="em-desplegable-sub">{% if n > 1 %}{{ n }} días de viaje{% elif n == 1 %}Lo que haremos durante el día{% else %}Detalles del viaje{% endif %}</span>
             </span>
-            <i class="bi bi-plus-lg em-desplegable-icono" aria-hidden="true"></i>
-          </button>
-          <div class="collapse" id="itinerario-detalle">
-            <div class="em-desplegable-cuerpo">
-              {% if tour.tipo_transporte or tour.hotel or tour.tiempo_traslado %}
-              <dl class="em-datos-viaje">
-                {% if tour.tipo_transporte %}<div><dt><i class="bi bi-bus-front"></i>Tipo de transporte</dt><dd>{{ tour.tipo_transporte }}</dd></div>{% endif %}
-                {% if tour.hotel %}<div><dt><i class="bi bi-building"></i>Hotel</dt><dd>{% if tour.hotel_url %}<a href="{{ tour.hotel_url }}" target="_blank" rel="noopener">{{ tour.hotel }}<i class="bi bi-box-arrow-up-right ms-1 small"></i></a>{% else %}{{ tour.hotel }}{% endif %}</dd></div>{% endif %}
-                {% if tour.tiempo_traslado %}<div><dt><i class="bi bi-clock-history"></i>Tiempo de traslado</dt><dd>{{ tour.tiempo_traslado }}</dd></div>{% endif %}
-              </dl>
-              {% endif %}
-              {% if dias_itinerario %}
+            <i class="bi bi-map em-desplegable-icono" aria-hidden="true"></i>
+          </div>
+          <div class="em-desplegable-cuerpo">
+            {% if tour.tipo_transporte or tour.hotel or tour.tiempo_traslado %}
+            <dl class="em-datos-viaje">
+              {% if tour.tipo_transporte %}<div><dt><i class="bi bi-bus-front"></i>Tipo de transporte</dt><dd>{{ tour.tipo_transporte }}</dd></div>{% endif %}
+              {% if tour.hotel %}<div><dt><i class="bi bi-building"></i>Hotel</dt><dd>{% if tour.hotel_url %}<a href="{{ tour.hotel_url }}" target="_blank" rel="noopener">{{ tour.hotel }}<i class="bi bi-box-arrow-up-right ms-1 small"></i></a>{% else %}{{ tour.hotel }}{% endif %}</dd></div>{% endif %}
+              {% if tour.tiempo_traslado %}<div><dt><i class="bi bi-clock-history"></i>Tiempo de traslado</dt><dd>{{ tour.tiempo_traslado }}</dd></div>{% endif %}
+            </dl>
+            {% endif %}
+            {% if n %}
+            <div class="em-itinerario">
+              {% for d in dias_itinerario|slice:":1" %}
+              <div class="em-dia">
+                <h3>Día {{ d.dia }}{% if d.semana %} <span class="em-dia-semana">({{ d.semana }})</span>{% endif %}{% if d.titulo %} · {{ d.titulo }}{% endif %}</h3>
+                <ul>{% for act in d.actividades %}<li>{{ act }}</li>{% endfor %}</ul>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+            {% if n > 1 %}
+            <div class="collapse" id="itinerario-resto">
               <div class="em-itinerario">
-                {% for d in dias_itinerario %}
+                {% for d in dias_itinerario|slice:"1:" %}
                 <div class="em-dia">
                   <h3>Día {{ d.dia }}{% if d.semana %} <span class="em-dia-semana">({{ d.semana }})</span>{% endif %}{% if d.titulo %} · {{ d.titulo }}{% endif %}</h3>
                   <ul>{% for act in d.actividades %}<li>{{ act }}</li>{% endfor %}</ul>
                 </div>
                 {% endfor %}
               </div>
-              <p class="small text-muted mb-0">Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.</p>
-              {% endif %}
-              {% if tour.imagen_itinerario %}<img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
+              {% if tour.imagen_itinerario %}<img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mb-3" loading="lazy">{% endif %}
             </div>
+            <button class="em-itinerario-mas collapsed mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#itinerario-resto"
+                    aria-expanded="false" aria-controls="itinerario-resto">
+              <span class="mas"><i class="bi bi-chevron-down me-1"></i>Ver los {{ n }} días</span>
+              <span class="menos"><i class="bi bi-chevron-up me-1"></i>Ver menos</span>
+            </button>
+            {% elif tour.imagen_itinerario %}
+            <img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mb-3" loading="lazy">
+            {% endif %}
+            {% if n %}<p class="small text-muted mb-0">Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.</p>{% endif %}
           </div>
         </div>
       </section>
+      {% endwith %}
       {% endif %}
 
 
