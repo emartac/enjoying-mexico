@@ -132,7 +132,7 @@ class LimiteIntentosLoginTests(TestCase):
 
 class SitioPublicoRutasTests(TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         base = Path(self.tmp.name)
         (base / 'sitio').mkdir()
         (base / 'sitio' / 'hola.txt').write_text('hola')
@@ -150,9 +150,11 @@ class SitioPublicoRutasTests(TestCase):
         r = self.client.get('/hola.txt')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(b''.join(r.streaming_content), b'hola')
+        r.close()
 
     def test_el_navegador_guarda_los_archivos(self):
         r = self.client.get('/hola.txt')
+        r.close()  # suelta el archivo para poder borrar la carpeta temporal
         self.assertEqual(r['Cache-Control'], 'public, max-age=86400')
         # Si no cambió desde la última vez, no se vuelve a mandar
         r2 = self.client.get('/hola.txt', HTTP_IF_MODIFIED_SINCE=r['Last-Modified'])
