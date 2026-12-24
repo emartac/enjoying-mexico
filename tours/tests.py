@@ -823,11 +823,15 @@ class CalificacionGoogleEnDetalleTests(TestCase):
         self.assertContains(resp, '<strong>4.9</strong>')
         self.assertContains(resp, '<span class="em-google-total">(120)</span>')
         self.assertContains(resp, 'href="https://maps.google.com/enjoying"')
-        self.assertContains(resp, 'class="em-resena-mini"', count=6)  # versión compacta: máximo 6
+        # Versión compacta (máximo 6), dos veces: columna del contenido (computadora) y después del precio (celular)
+        self.assertContains(resp, 'class="em-resena-mini"', count=12)
         self.assertContains(resp, 'Viaje increíble número 0')
-        # En la columna del contenido, no en el recuadro de precios
         html = resp.content.decode()
         self.assertLess(html.index('id="resenas"'), html.index('id="reserva"'))
+        # En celular: después del recuadro de precios y antes de "Antes de apartar"
+        celular = html.index('id="resenas-celular"')
+        self.assertLess(html.index('id="reserva"'), celular)
+        self.assertLess(celular, html.rindex('Antes de apartar'))
 
     def test_sin_datos_de_google_no_aparece(self):
         from unittest import mock

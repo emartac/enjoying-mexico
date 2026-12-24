@@ -1,0 +1,30 @@
+{% comment %}Reseñas de Google (de la agencia, no del tour), en versión compacta para quien llega directo al tour.
+   Va dos veces en el detalle: en la columna del contenido (computadora) y después del precio (celular).
+{% endcomment %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <div class="em-ceja">Lo que dicen nuestros viajeros</div>
+      <h2 class="mb-0">Reseñas de Enjoying México</h2>
+    </div>
+    <a class="em-google-calif" href="{{ google.url }}" target="_blank" rel="noopener"
+       aria-label="Calificación en Google: {{ google.calificacion|floatformat:1 }}{% if google.total %}, {{ google.total }} reseñas{% endif %}">
+      <span class="em-estrellas" aria-hidden="true">★</span>
+      <strong>{{ google.calificacion|floatformat:1 }}</strong>
+      {% if google.total %}<span class="em-google-total">({{ google.total }})</span>{% endif %}
+      <span class="em-google-total">·</span>
+      <span class="em-google"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC04">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>
+    </a>
+  </div>
+  <div class="em-resenas-mini" tabindex="0" aria-label="Reseñas de Google">
+    {% for r in google.resenas|slice:":6" %}
+    <article class="em-resena-mini">
+      <div class="em-estrellas small" aria-label="5 de 5 estrellas">★★★★★</div>
+      <p class="em-resena-mini-texto">{{ r.texto }}</p>
+      <div class="em-resena-mini-autor">
+        {% if r.foto %}<img src="{{ r.foto }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="em-resena-mini-inicial">{{ r.autor|first|upper }}</span>{% endif %}
+        <div><span class="fw-semibold">{{ r.autor }}</span>{% if r.cuando %} <span class="text-muted">· {{ r.cuando }}</span>{% endif %}</div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <a href="{{ google.url }}" class="small" target="_blank" rel="noopener">Ver todas las reseñas en Google Maps<i class="bi bi-box-arrow-up-right ms-1"></i></a>
