@@ -70,9 +70,15 @@
   .em-footer-titulo { color: #fff; font-weight: 600; margin-bottom: 1rem; }
   .em-footer-lista li { margin-bottom: .55rem; display: flex; gap: .6rem; }
   .em-footer-lista i { color: var(--em-rosa); }
-  .em-social { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1); display: inline-flex;
-               align-items: center; justify-content: center; font-size: 1.05rem; }
-  .em-social:hover { background: var(--em-rosa); }
+  /* Redes del pie, cada una con el color de su marca */
+  .em-footer a.em-social { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.1); display: inline-flex;
+               align-items: center; justify-content: center; font-size: 1.05rem; color: #fff;
+               transition: transform .15s, filter .15s; }
+  .em-footer a.em-social:hover { color: #fff; transform: translateY(-2px); filter: brightness(1.1); }
+  .em-social-facebook { background: #1877F2 !important; }
+  .em-social-instagram { background: radial-gradient(circle at 30% 107%, #FDF497 0%, #FD5949 45%, #D6249F 60%, #285AEB 90%) !important; }
+  .em-social-whatsapp { background: #25D366 !important; }
+  .em-social-correo { background: var(--em-rosa) !important; }
   .em-sellos { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.5rem;
                margin: 2.5rem 0 1.5rem; padding: 1.25rem; background: #fff; border-radius: var(--em-radio); }
   .em-sellos img { height: 48px; width: auto; }

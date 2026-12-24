@@ -383,23 +383,23 @@ class ItinerarioDesplegableTests(EditorDeTourBase):
         DiaItinerario.objects.create(tour=self.tour, dia=2, actividades='Pátzcuaro')
         resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
         self.assertContains(resp, 'id="itinerario-detalle"')
-        # El día 1 a la vista; el 2 en la parte que se despliega con "Ver los 2 días"
-        html = resp.content.decode()
-        self.assertLess(html.index('Salida de la CDMX'), html.index('id="itinerario-resto"'))
-        self.assertLess(html.index('id="itinerario-resto"'), html.index('Pátzcuaro'))
-        self.assertContains(resp, 'Ver los 2 días')
+        # Todos los días a la vista, cada uno en su tarjeta
+        self.assertContains(resp, 'class="em-dia"', count=2)
+        self.assertContains(resp, 'Pátzcuaro')
+        self.assertContains(resp, '2 días de viaje')
+        self.assertNotContains(resp, 'data-bs-target="#itinerario')
         self.assertContains(resp, 'Camioneta de 20 pasajeros')
         self.assertContains(resp, 'href="https://ejemplo.com/hotel"')
         self.assertContains(resp, '(Viernes)')
         self.assertContains(resp, '(Sábado)')
         self.assertContains(resp, 'Salida de la CDMX')
 
-    def test_tour_de_un_dia_muestra_todo_sin_boton(self):
+    def test_tour_de_un_dia(self):
         DiaItinerario.objects.create(tour=self.tour, dia=1, actividades='Subida a la peña')
         resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
         self.assertContains(resp, 'Subida a la peña')
         self.assertContains(resp, 'Lo que haremos durante el día')
-        self.assertNotContains(resp, 'id="itinerario-resto"')
+        self.assertContains(resp, '<span class="em-dia-num">Día 1</span>')
 
     def test_sin_dia_de_la_semana_si_las_salidas_caen_en_dias_distintos(self):
         FechaSalida.objects.create(tour=self.tour, fecha=HOY + datetime.timedelta(days=6))

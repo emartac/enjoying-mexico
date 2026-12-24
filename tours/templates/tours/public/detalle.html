@@ -57,32 +57,31 @@
   .em-lista-check li::before { font-family: 'bootstrap-icons'; content: '\F26E'; color: var(--em-verde); font-size: 1.1rem; line-height: 1.4; }
   .em-lista-no li::before { content: '\F62A'; color: #C0392B; }
 
-  .em-itinerario { position: relative; padding-left: 2rem; }
-  .em-itinerario::before { content: ''; position: absolute; left: .7rem; top: .4rem; bottom: .4rem; width: 2px; background: var(--em-borde); }
-  .em-dia { position: relative; margin-bottom: 1.5rem; }
-  .em-dia::before { content: ''; position: absolute; left: -1.62rem; top: .3rem; width: 14px; height: 14px; border-radius: 50%;
-                    background: var(--em-rosa); box-shadow: 0 0 0 4px var(--em-rosa-claro); }
-  .em-dia h3 { font-size: 1.05rem; margin-bottom: .4rem; }
-  .em-dia ul { color: var(--em-gris); padding-left: 1.1rem; margin: 0; }
-  .em-dia-semana { color: var(--em-gris); font-weight: 500; }
-
-  /* Itinerario: encabezado rosa, primer día a la vista y botón para ver los demás */
-  .em-desplegable { border: 1px solid var(--em-borde); border-radius: var(--em-radio); overflow: hidden; background: #fff; }
+  /* Itinerario completo: encabezado rosa, fondo crema y cada día en su tarjeta blanca con borde rosa */
+  .em-desplegable { border: 1px solid #F1E4D6; border-radius: var(--em-radio); overflow: hidden; background: var(--em-crema); }
   .em-itinerario-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
                           padding: 1.1rem 1.4rem; background: var(--em-rosa); color: #fff; }
   .em-desplegable-titulo { display: block; font-family: 'Caveat', cursive; font-weight: 700; font-size: 2rem; line-height: 1; }
   .em-desplegable-sub { display: block; font-size: .85rem; font-weight: 500; opacity: .95; margin-top: .2rem; }
   .em-desplegable-icono { font-size: 1.5rem; }
-  .em-desplegable-cuerpo { padding: 1.5rem 1.4rem; }
-  .em-itinerario-mas { display: block; width: 100%; border: 2px dashed var(--em-rosa-claro); background: #fff; color: var(--em-rosa);
-                       font-weight: 600; border-radius: 12px; padding: .65rem 1rem; }
-  .em-itinerario-mas:hover { background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); }
-  .em-itinerario-mas:focus-visible { outline: 3px solid var(--em-rosa); outline-offset: 2px; }
-  .em-itinerario-mas.collapsed .menos, .em-itinerario-mas:not(.collapsed) .mas { display: none; }
-  .em-datos-viaje { display: grid; gap: .9rem; margin: 0 0 1.75rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--em-borde); }
+  .em-desplegable-cuerpo { padding: 1.25rem; }
+  .em-datos-viaje { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .9rem 1.25rem;
+                    margin: 0 0 1rem; padding: 1rem 1.2rem; background: #fff; border: 1px solid #F1E4D6; border-radius: 12px; }
   .em-datos-viaje dt { font-weight: 600; font-size: .9rem; }
   .em-datos-viaje dt i { color: var(--em-rosa); margin-right: .4rem; }
   .em-datos-viaje dd { margin: .1rem 0 0 1.6rem; color: var(--em-gris); }
+  .em-itinerario { display: grid; gap: .85rem; }
+  .em-dia { background: #fff; border: 1px solid #F1E4D6; border-left: 4px solid var(--em-rosa); border-radius: 12px;
+            padding: 1rem 1.2rem; }
+  .em-dia h3 { font-size: 1.05rem; margin-bottom: .6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; }
+  .em-dia-num { background: var(--em-rosa); color: #fff; font-size: .75rem; font-weight: 700; text-transform: uppercase;
+                letter-spacing: .05em; border-radius: 999px; padding: .2rem .7rem; }
+  .em-dia-semana { color: var(--em-gris); font-weight: 500; font-size: .9rem; }
+  .em-dia ul { list-style: none; padding: 0; margin: 0; color: #4a4350; }
+  .em-dia li { position: relative; padding-left: 1.1rem; margin-bottom: .3rem; }
+  .em-dia li:last-child { margin-bottom: 0; }
+  .em-dia li::before { content: ''; position: absolute; left: 0; top: .62em; width: 6px; height: 6px; border-radius: 50%;
+                       background: var(--em-rosa); }
 
 
   .em-reserva { border: 1px solid var(--em-borde); border-radius: 20px; padding: 1.5rem; background: #fff;
@@ -181,7 +180,7 @@
       </section>
 
       {% if dias_itinerario or tour.tipo_transporte or tour.hotel or tour.tiempo_traslado %}
-      {# Itinerario: el primer día siempre a la vista; los demás (si hay) se despliegan con un botón #}
+      {# Itinerario completo a la vista, delimitado: fondo crema y una tarjeta por día #}
       {% with n=dias_itinerario|length %}
       <section class="em-bloque" id="itinerario-detalle">
         <div class="em-desplegable">
@@ -202,35 +201,16 @@
             {% endif %}
             {% if n %}
             <div class="em-itinerario">
-              {% for d in dias_itinerario|slice:":1" %}
-              <div class="em-dia">
-                <h3>Día {{ d.dia }}{% if d.semana %} <span class="em-dia-semana">({{ d.semana }})</span>{% endif %}{% if d.titulo %} · {{ d.titulo }}{% endif %}</h3>
+              {% for d in dias_itinerario %}
+              <article class="em-dia">
+                <h3><span class="em-dia-num">Día {{ d.dia }}</span>{% if d.semana %}<span class="em-dia-semana">({{ d.semana }})</span>{% endif %}{% if d.titulo %}<span>{{ d.titulo }}</span>{% endif %}</h3>
                 <ul>{% for act in d.actividades %}<li>{{ act }}</li>{% endfor %}</ul>
-              </div>
+              </article>
               {% endfor %}
             </div>
             {% endif %}
-            {% if n > 1 %}
-            <div class="collapse" id="itinerario-resto">
-              <div class="em-itinerario">
-                {% for d in dias_itinerario|slice:"1:" %}
-                <div class="em-dia">
-                  <h3>Día {{ d.dia }}{% if d.semana %} <span class="em-dia-semana">({{ d.semana }})</span>{% endif %}{% if d.titulo %} · {{ d.titulo }}{% endif %}</h3>
-                  <ul>{% for act in d.actividades %}<li>{{ act }}</li>{% endfor %}</ul>
-                </div>
-                {% endfor %}
-              </div>
-              {% if tour.imagen_itinerario %}<img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mb-3" loading="lazy">{% endif %}
-            </div>
-            <button class="em-itinerario-mas collapsed mb-3" type="button" data-bs-toggle="collapse" data-bs-target="#itinerario-resto"
-                    aria-expanded="false" aria-controls="itinerario-resto">
-              <span class="mas"><i class="bi bi-chevron-down me-1"></i>Ver los {{ n }} días</span>
-              <span class="menos"><i class="bi bi-chevron-up me-1"></i>Ver menos</span>
-            </button>
-            {% elif tour.imagen_itinerario %}
-            <img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mb-3" loading="lazy">
-            {% endif %}
-            {% if n %}<p class="small text-muted mb-0">Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.</p>{% endif %}
+            {% if tour.imagen_itinerario %}<img src="{{ tour.imagen_itinerario.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
+            {% if n %}<p class="small text-muted mt-3 mb-0">Los horarios son aproximados y pueden variar por clima, tráfico u otros imprevistos.</p>{% endif %}
           </div>
         </div>
       </section>
