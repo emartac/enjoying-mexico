@@ -107,6 +107,25 @@ STATIC_SITE_ROOT = config(
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Cachés: la normal (memoria) y 'login', en archivos para que todos los procesos
+# del servidor compartan los intentos fallidos de inicio de sesión (config/seguridad.py)
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'},
+    'login': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': config('CACHE_LOGIN_DIR', default=str(BASE_DIR / 'cache_login')),
+    },
+}
+
+# HTTPS: en producción (DEBUG=False) las cookies de sesión y de formularios solo
+# viajan cifradas, y el navegador recuerda usar siempre https (HSTS). La
+# redirección de http a https la hace PythonAnywhere ("Force HTTPS" en la pestaña Web).
+HTTPS = config('HTTPS', default=not DEBUG, cast=bool)
+if HTTPS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = config('HSTS_SEGUNDOS', default=60 * 60 * 24 * 30, cast=int)
+
 CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap5'
 CRISPY_TEMPLATE_PACK = 'bootstrap5'
 

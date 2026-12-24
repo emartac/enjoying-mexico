@@ -7,3 +7,5 @@ db.sqlite3
 *.log
 media/
 archivos_privados/
+cache_login/
+staticfiles/

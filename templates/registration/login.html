@@ -28,7 +28,11 @@
       <p>Sistema de Reservaciones — Acceso interno</p>
     </div>
     <div class="card-body p-4">
-      {% if form.errors %}
+      {% if form.bloqueado %}
+      <div class="alert alert-warning py-2 small">
+        <i class="bi bi-shield-lock me-1"></i>{{ form.non_field_errors.0 }}
+      </div>
+      {% elif form.errors %}
       <div class="alert alert-danger py-2 small">
         Usuario o contraseña incorrectos. Intenta de nuevo.
       </div>

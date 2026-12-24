@@ -2,13 +2,19 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.auth.views import LoginView
 from django.views.generic import RedirectView
+from .seguridad import AdminLoginForm, LoginForm
 from .views import limpiar_datos, serve_sitio_publico, tablero
+
+# El admin también usa el límite de intentos de inicio de sesión
+admin.site.login_form = AdminLoginForm
 
 urlpatterns = [
     path('admin/', admin.site.urls),
 
-    # Autenticación
+    # Autenticación (el login con límite de intentos va antes que las rutas de Django)
+    path('login/', LoginView.as_view(authentication_form=LoginForm), name='login'),
     path('', include('django.contrib.auth.urls')),
 
     # Inicio del sistema — tablero con próximas salidas, saldos y pagos

@@ -9,18 +9,22 @@ from django.shortcuts import redirect
 
 def serve_sitio_publico(request, path=''):
     """Sirve los archivos del sitio HTML estático público."""
-    site_root = Path(getattr(settings, 'STATIC_SITE_ROOT', ''))
-    if not site_root or not site_root.exists():
+    raiz = getattr(settings, 'STATIC_SITE_ROOT', '')
+    if not raiz or not Path(raiz).is_dir():
         raise Http404
+    site_root = Path(raiz).resolve()
 
     # Página raíz → index.html
     if not path:
         path = 'index.html'
 
+    # Seguridad: nada de archivos ocultos (.git, .env…) ni rutas con "..", y la
+    # ruta final (ya resueltos los enlaces) tiene que quedar dentro de la carpeta
+    partes = path.replace('\\', '/').split('/')
+    if any(p.startswith('.') for p in partes):
+        raise Http404
     full_path = (site_root / path).resolve()
-
-    # Seguridad: prevenir directory traversal
-    if not str(full_path).startswith(str(site_root.resolve())):
+    if not full_path.is_relative_to(site_root):
         raise Http404
 
     # Si es directorio, intentar index.html dentro

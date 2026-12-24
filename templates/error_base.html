@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block titulo %}{% endblock %} · Enjoying México</title>
+<link rel="shortcut icon" href="/img/minilogo2.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px; background: #FFF9F4; color: #2B2230;
+    font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  .caja {
+    width: 100%; max-width: 520px; text-align: center; background: #fff;
+    border: 1px solid #EEE5E9; border-radius: 20px; padding: 40px 28px;
+    box-shadow: 0 12px 40px rgba(43, 34, 48, .08);
+  }
+  .logo { max-width: 190px; height: auto; margin-bottom: 18px; }
+  .codigo { font-family: 'Caveat', cursive; font-size: 4.5rem; line-height: 1; color: #C94488; margin: 0; }
+  h1 { font-size: 1.35rem; font-weight: 600; margin: 10px 0 8px; }
+  p { color: #6B6470; font-size: .97rem; line-height: 1.55; margin: 0 0 26px; }
+  .botones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border-radius: 999px;
+    font-weight: 500; font-size: .95rem; text-decoration: none; transition: background .15s;
+  }
+  .btn-rosa { background: #C94488; color: #fff; }
+  .btn-rosa:hover { background: #A8336F; }
+  .btn-verde { background: #3A8F5C; color: #fff; }
+  .btn-verde:hover { background: #317A4E; }
+</style>
+</head>
+<body>
+  <main class="caja">
+    <a href="/"><img class="logo" src="/img/logo.png" alt="Enjoying México"></a>
+    <p class="codigo">{% block codigo %}{% endblock %}</p>
+    <h1>{% block encabezado %}{% endblock %}</h1>
+    <p>{% block mensaje %}{% endblock %}</p>
+    <div class="botones">
+      <a class="btn btn-rosa" href="/">Ver nuestros tours</a>
+      <a class="btn btn-verde" href="https://wa.me/525544652641" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
+    </div>
+  </main>
+</body>
+</html>
