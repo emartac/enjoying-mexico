@@ -17,6 +17,7 @@ urlpatterns = [
                        'comision_meses': empresa.COMISION_MESES},
     ), name='reserva'),
     path('terminos.html', TemplateView.as_view(template_name='tours/public/terminos.html'), name='terminos'),
+    path('privacidad.html', TemplateView.as_view(template_name='tours/public/privacidad.html'), name='privacidad'),
 
     # Detalle público de un tour
     path('tour/<slug:slug>/', views.TourDetailView.as_view(), name='detalle'),

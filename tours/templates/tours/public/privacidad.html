@@ -1,0 +1,124 @@
+{% extends 'tours/public/base_publica.html' %}
+{% block titulo %}Aviso de privacidad | Enjoying México{% endblock %}
+{% block og_titulo %}Aviso de privacidad | Enjoying México{% endblock %}
+{% block og_image %}{% url 'tours:compartir' 'terminos' %}{% endblock %}
+{% block descripcion %}Aviso de privacidad de Experiencias Enjoying México: qué datos personales recabamos, para qué los usamos, con quién los compartimos y cómo ejercer tus derechos ARCO.{% endblock %}
+
+{% block extra_head %}
+<style>
+  .em-aviso { color: #4a4350; line-height: 1.75; }
+  .em-aviso h2 { font-size: 1.25rem; color: var(--em-tinta); margin: 2.25rem 0 .75rem; scroll-margin-top: 90px; }
+  .em-aviso h2 .num { color: var(--em-rosa); margin-right: .35rem; }
+  .em-aviso ul { padding-left: 1.25rem; }
+  .em-aviso li { margin-bottom: .4rem; }
+  .em-aviso li::marker { color: var(--em-rosa); }
+  .em-aviso-caja { background: var(--em-crema); border-radius: var(--em-radio); padding: 1.25rem 1.4rem; }
+  .em-indice a { text-decoration: none; }
+</style>
+{% endblock %}
+
+{% block contenido %}
+<section class="em-pagina-hero">
+  <img src="/img/terminos.jpg" alt="" style="object-position: 50% 60%;">
+  <div class="container">
+    <div class="em-ceja">Tus datos están protegidos</div>
+    <h1>Aviso de privacidad</h1>
+    <p>Así cuidamos la información que nos compartes para reservar y viajar con nosotros.</p>
+  </div>
+</section>
+
+<section class="em-seccion">
+  <div class="container em-aviso" style="max-width: 860px;">
+    <nav class="em-indice d-flex flex-wrap gap-2 mb-4" aria-label="Secciones">
+      <a class="em-chip" href="#datos">Datos que recabamos</a>
+      <a class="em-chip" href="#finalidades">Para qué los usamos</a>
+      <a class="em-chip" href="#transferencias">Con quién los compartimos</a>
+      <a class="em-chip" href="#cookies">Cookies y Píxel de Facebook</a>
+      <a class="em-chip" href="#arco">Derechos ARCO</a>
+    </nav>
+
+    <div class="em-aviso-caja">
+      <strong>Experiencias Enjoying México</strong> (en adelante, “Enjoying México”), con domicilio en Calle Valladolid #50,
+      colonia Roma Norte, alcaldía Cuauhtémoc, Ciudad de México, es responsable del uso y protección de tus datos
+      personales, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.
+      Para cualquier tema relacionado con este aviso puedes escribirnos a
+      <a href="mailto:info@enjoyingmexico.org">info@enjoyingmexico.org</a> o llamarnos al
+      <a href="tel:+525544652641">55 4465 2641</a>, de lunes a viernes de 10:00 a 18:00 h.
+    </div>
+
+    <h2 id="datos"><span class="num">1.</span>Datos personales que recabamos</h2>
+    <p>Los obtenemos cuando nos escribes por WhatsApp, correo, redes sociales o teléfono, y cuando reservas un viaje:</p>
+    <ul>
+      <li><strong>Identificación y contacto:</strong> nombre y apellidos, teléfono, correo electrónico, domicilio, nacionalidad y fecha de nacimiento.</li>
+      <li><strong>Identificación oficial:</strong> tipo y número de documento, para registrarte y verificar tu identidad al abordar.</li>
+      <li><strong>Datos de pago:</strong> comprobantes y referencias de los depósitos, transferencias o pagos con tarjeta que realices. No guardamos números completos de tarjetas: los pagos con tarjeta se procesan a través de Clip o PayPal.</li>
+      <li><strong>Historial de viajes:</strong> los viajes que has realizado con nosotros, para el programa de viajero frecuente.</li>
+    </ul>
+    <p>No solicitamos datos personales sensibles. Si reservas para otras personas, nos compartes sus datos declarando que cuentas con su consentimiento para hacerlo.</p>
+    <p>Al enviarnos tus comprobantes de pago nos otorgas tu consentimiento expreso para tratar esos datos patrimoniales con las finalidades de este aviso.</p>
+
+    <h2 id="finalidades"><span class="num">2.</span>Para qué usamos tus datos</h2>
+    <p><strong>Finalidades necesarias</strong> para darte el servicio que solicitas:</p>
+    <ul>
+      <li>Registrar tu reservación, apartar tu lugar y asignar asientos y habitaciones.</li>
+      <li>Enviarte la confirmación de tu reservación, recordatorios de pago y tu pase de abordar.</li>
+      <li>Registrar tus pagos y llevar el control de tu saldo.</li>
+      <li>Gestionar tu hospedaje y transporte con los proveedores del viaje.</li>
+      <li>Verificar tu identidad el día del viaje y contactarte en caso de cambios o imprevistos.</li>
+      <li>Atender tus dudas, cambios de titular, cancelaciones y reembolsos.</li>
+      <li>Reconocerte como viajero frecuente y aplicar sus beneficios.</li>
+      <li>Cumplir con obligaciones legales y fiscales.</li>
+    </ul>
+    <p><strong>Finalidades adicionales</strong>, que no son necesarias para el servicio pero nos ayudan a darte una mejor atención:</p>
+    <ul>
+      <li>Enviarte promociones, nuevos tours y comunicados por correo electrónico o WhatsApp.</li>
+      <li>Invitarte a calificar tu experiencia o dejar una reseña.</li>
+    </ul>
+    <p>Si no deseas que usemos tus datos para estas finalidades adicionales puedes indicarlo en cualquier momento, sin que
+      afecte tus reservaciones: usa el enlace <em>“Ya no quiero recibir estos correos”</em> que viene en cada correo promocional, o escríbenos a
+      <a href="mailto:info@enjoyingmexico.org">info@enjoyingmexico.org</a> o por WhatsApp.</p>
+
+    <h2 id="transferencias"><span class="num">3.</span>Con quién compartimos tus datos</h2>
+    <p>Para realizar tu viaje compartimos los datos indispensables (nombre, identificación y, en su caso, teléfono) con:</p>
+    <ul>
+      <li><strong>Hoteles</strong>, para registrar tu hospedaje.</li>
+      <li><strong>Empresas de transporte</strong>, para la lista de pasajeros de cada salida.</li>
+    </ul>
+    <p>Estas transferencias son necesarias para cumplir el servicio que contratas, por lo que no requieren tu consentimiento.
+      También podremos compartir tus datos con autoridades cuando una ley o un mandato judicial lo exija.
+      <strong>Nunca vendemos ni rentamos tus datos personales.</strong></p>
+
+    <h2 id="cookies"><span class="num">4.</span>Cookies y Píxel de Facebook</h2>
+    <p>Nuestro sitio usa el <strong>Píxel de Meta (Facebook)</strong>, una herramienta que registra las páginas que visitas
+      en nuestro sitio. Lo usamos para medir los resultados de nuestros anuncios en Facebook e Instagram y para mostrar
+      anuncios de nuestros tours a personas que ya visitaron el sitio. Meta puede relacionar esta información con tu cuenta
+      de Facebook o Instagram según sus propias políticas de privacidad.</p>
+    <p>Puedes impedirlo bloqueando las cookies de terceros en la configuración de tu navegador, o ajustando tus
+      preferencias de anuncios en la configuración de tu cuenta de Facebook o Instagram (en el Centro de cuentas de Meta).</p>
+    <p>El sitio también usa cookies propias indispensables para su funcionamiento y seguridad, que no te identifican con fines publicitarios.</p>
+
+    <h2 id="arco"><span class="num">5.</span>Tus derechos ARCO y cómo ejercerlos</h2>
+    <p>Tienes derecho a <strong>acceder</strong> a tus datos personales, <strong>rectificarlos</strong> si están
+      incompletos o son incorrectos, <strong>cancelarlos</strong> cuando consideres que no se requieren para las
+      finalidades de este aviso, y <strong>oponerte</strong> a su uso para fines específicos. También puedes
+      <strong>revocar</strong> el consentimiento que nos hayas otorgado, aunque en algunos casos no podremos atender tu
+      solicitud de inmediato si una obligación legal o una reservación vigente requiere que sigamos tratando tus datos.</p>
+    <p>Para ejercer cualquiera de estos derechos envía un correo a <a href="mailto:info@enjoyingmexico.org">info@enjoyingmexico.org</a> con:</p>
+    <ul>
+      <li>Tu nombre completo y un medio para responderte.</li>
+      <li>Una copia de tu identificación oficial (o la de tu representante legal y el documento que lo acredite).</li>
+      <li>La descripción clara del derecho que quieres ejercer y de los datos involucrados.</li>
+      <li>En caso de rectificación, el dato correcto y, si aplica, un documento que lo respalde.</li>
+    </ul>
+    <p>Te responderemos en un plazo máximo de 20 días hábiles y, si tu solicitud procede, la haremos efectiva dentro de los 15 días hábiles siguientes.</p>
+    <p>Si no quieres recibir llamadas promocionales de ninguna empresa, también puedes inscribirte en el Registro Público
+      para Evitar Publicidad (REPEP) de la Procuraduría Federal del Consumidor.</p>
+
+    <h2 id="cambios"><span class="num">6.</span>Cambios a este aviso</h2>
+    <p>Este aviso puede actualizarse por cambios en la ley, en nuestros servicios o en nuestras prácticas. Cualquier
+      cambio lo publicaremos en esta misma página: <a href="/privacidad.html">www.enjoyingmexico.org/privacidad.html</a>.</p>
+
+    <p class="text-muted small mt-5 mb-0">Última actualización: 23 de diciembre de 2026.</p>
+  </div>
+</section>
+{% endblock %}

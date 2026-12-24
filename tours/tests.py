@@ -750,3 +750,19 @@ class BarraReservaCelularTests(TestCase):
         self.assertNotContains(resp, 'Síguenos en Facebook')
         self.assertNotContains(resp, 'Síguenos en Instagram')
         self.assertNotContains(resp, 'id="barra-reserva"')  # la barra es solo del detalle
+
+
+class AvisoPrivacidadTests(TestCase):
+    def test_pagina_del_aviso(self):
+        resp = self.client.get('/privacidad.html')
+        self.assertContains(resp, '<h1>Aviso de privacidad</h1>', html=False)
+        self.assertContains(resp, 'Experiencias Enjoying México')
+        self.assertContains(resp, 'Píxel de Meta')
+        self.assertContains(resp, 'Hoteles')
+        self.assertContains(resp, 'info@enjoyingmexico.org')
+
+    def test_enlazado_en_el_pie_y_antes_de_apartar(self):
+        self.assertContains(self.client.get(reverse('tours:index')), 'href="/privacidad.html"')
+        tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, 'Consulta también nuestro <a href="/privacidad.html">aviso de privacidad</a>')
