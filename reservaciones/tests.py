@@ -396,7 +396,12 @@ class CopiaOcultaTests(TestCase):
         self.client.post(reverse('reservaciones:enviar_email', args=[self.res.pk]))
         m = mail.outbox[0]
         self.assertEqual(m.bcc, ['reservaciones@enjoyingmexico.org'])
-        self.assertNotIn('reservaciones@enjoyingmexico.org', m.message().as_string())  # no se ve
+        # No se ve: ni encabezado Bcc ni la dirección entre los destinatarios visibles
+        # (el remitente sí puede ser esa misma dirección, como en el servidor)
+        msg = m.message()
+        self.assertIsNone(msg['Bcc'])
+        self.assertIsNone(msg['Cc'])
+        self.assertNotIn('reservaciones@enjoyingmexico.org', msg['To'])
 
     def test_pases_una_sola_copia_oculta(self):
         self.client.post(reverse('reservaciones:enviar_pases', args=[self.res.pk]))
