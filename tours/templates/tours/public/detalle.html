@@ -95,6 +95,11 @@
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
   .em-fecha-opcion { font-size: .8rem; padding: .3rem .75rem; }
+  .em-google-calif { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .45rem; font-size: .85rem;
+                     color: var(--em-tinta); text-decoration: none; background: #FFF8E6; border-radius: 10px; padding: .5rem .8rem; }
+  .em-google-calif:hover { color: var(--em-tinta); background: #FFF1CC; }
+  .em-google-calif span:last-child { color: var(--em-gris); }
+  .em-estrellas { color: #FBBC04; letter-spacing: .05em; }
 
   /* Barra fija en celular y tableta: precio y apartar siempre a la mano. Se esconde
      cuando el recuadro de precios está en pantalla (ahí ya están los mismos datos). */
@@ -281,6 +286,14 @@
         </div>
         {% if tour.costo_frecuente %}
         <div class="em-precio-frecuente mb-3"><i class="bi bi-star-fill me-1"></i>Viajero frecuente: <strong>{{ tour.costo_frecuente|dinero }}</strong></div>
+        {% endif %}
+        {% if google %}
+        {# Calificación de la agencia (no del tour): las reseñas de Google son del negocio completo #}
+        <a class="em-google-calif mb-3" href="{{ google.url }}" target="_blank" rel="noopener">
+          <span class="em-estrellas" aria-hidden="true">★</span>
+          <strong>{{ google.calificacion|floatformat:1 }}</strong>
+          <span>Enjoying México en Google{% if google.total %} · {{ google.total }} reseñas{% endif %}</span>
+        </a>
         {% endif %}
         {% if habitaciones %}
         <div class="em-habitaciones mb-3">

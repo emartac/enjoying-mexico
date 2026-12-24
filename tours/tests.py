@@ -807,3 +807,24 @@ class MensajeApartarTests(TestCase):
     def test_pixel_registra_los_clics_de_whatsapp(self):
         resp = self.client.get(reverse('tours:index'))
         self.assertContains(resp, "fbq('track', /apartar/i.test(mensaje) ? 'Lead' : 'Contact', datos)")
+
+
+class CalificacionGoogleEnDetalleTests(TestCase):
+    def setUp(self):
+        self.tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
+
+    def test_muestra_la_calificacion_de_la_agencia(self):
+        from unittest import mock
+        datos = {'calificacion': 4.9, 'total': 120, 'url': 'https://maps.google.com/enjoying', 'resenas': [{'texto': 'x'}]}
+        with mock.patch('tours.resenas.obtener_resenas', return_value=datos):
+            resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertContains(resp, 'class="em-google-calif')
+        self.assertContains(resp, '<strong>4.9</strong>')
+        self.assertContains(resp, 'Enjoying México en Google · 120 reseñas')
+        self.assertContains(resp, 'href="https://maps.google.com/enjoying"')
+
+    def test_sin_datos_de_google_no_aparece(self):
+        from unittest import mock
+        with mock.patch('tours.resenas.obtener_resenas', return_value=None):
+            resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertNotContains(resp, 'class="em-google-calif')

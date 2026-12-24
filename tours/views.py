@@ -124,6 +124,10 @@ class TourDetailView(DetailView):
         ctx['dias_itinerario'] = dias_del_itinerario(tour, ctx['proximas'])
         ctx['regreso'] = regreso_del_tour(tour, ctx['proximas'])  # fecha(s) con texto y hora aprox.
         ctx['habitaciones'] = list(tour.precios_habitacion.all())
+        # Calificación de la agencia en Google (la misma de la portada, ya guardada en caché)
+        from .resenas import obtener_resenas
+        resenas = obtener_resenas()
+        ctx['google'] = resenas if resenas and resenas.get('calificacion') else None
         # Mensaje de WhatsApp para apartar: con una sola salida ya lleva la fecha; con varias,
         # la persona la elige en el recuadro de precios y la página la agrega al mensaje
         from django.utils import dateformat
