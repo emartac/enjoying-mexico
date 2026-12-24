@@ -1,0 +1,12 @@
+{% autoescape off %}{% if titulo %}{{ titulo }}
+
+{% endif %}{% for p in parrafos %}{{ p }}
+
+{% endfor %}{% if campania.boton_texto and campania.boton_url %}{{ campania.boton_texto }}: {{ campania.boton_url }}
+
+{% endif %}¿Dudas o quieres apartar? Escríbenos por WhatsApp: https://wa.me/{{ whatsapp }} ((52) {{ telefono }})
+
+Enjoying México · {{ sitio_url }}
+{% if url_baja %}
+Para ya no recibir estos correos: {{ url_baja }}{% endif %}
+{% endautoescape %}

@@ -20,6 +20,7 @@ urlpatterns = [
     path('hoteles/', include('hoteles.urls', namespace='hoteles')),
     path('viajes/', include('viajes.urls', namespace='viajes')),
     path('reservaciones/', include('reservaciones.urls', namespace='reservaciones')),
+    path('correos/', include('correos.urls', namespace='correos')),  # correos masivos a clientes
 
     # El índice estático viejo (enlazado desde "VIAJES" en las páginas antiguas)
     # redirige al índice dinámico

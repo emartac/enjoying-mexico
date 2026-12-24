@@ -1,0 +1,29 @@
+{% extends 'tours/public/base_publica.html' %}
+{% block titulo %}Correos de Enjoying México{% endblock %}
+{% block contenido %}
+{# Página a la que llega el cliente desde "Ya no quiero recibir estos correos" #}
+<section class="em-seccion">
+  <div class="container" style="max-width: 560px;">
+    <div class="text-center p-4 p-md-5 rounded-4" style="background: var(--em-crema);">
+      {% if invalido %}
+        <i class="bi bi-link-45deg fs-1" style="color: var(--em-rosa);"></i>
+        <h1 class="h3 mt-2">Enlace no válido</h1>
+        <p class="text-secondary mb-0">El enlace está incompleto o ya no existe. Si quieres dejar de recibir nuestros correos, escríbenos por WhatsApp y con gusto te damos de baja.</p>
+      {% elif hecho %}
+        <i class="bi bi-envelope-check fs-1" style="color: var(--em-rosa);"></i>
+        <h1 class="h3 mt-2">Listo, {{ cliente.nombre }}</h1>
+        <p class="text-secondary">Ya no te enviaremos correos de promociones y comunicados. Seguirás recibiendo los de tus reservaciones (confirmaciones y pases de abordar).</p>
+        <a href="/" class="btn em-btn-primario">Ver nuestros tours</a>
+      {% else %}
+        <i class="bi bi-envelope-dash fs-1" style="color: var(--em-rosa);"></i>
+        <h1 class="h3 mt-2">¿Ya no quieres recibir nuestros correos?</h1>
+        <p class="text-secondary">Hola {{ cliente.nombre }}, si confirmas dejaremos de enviarte promociones y comunicados. Los correos de tus reservaciones te seguirán llegando.</p>
+        <form method="post" class="d-flex flex-wrap justify-content-center gap-2">
+          <button type="submit" class="btn em-btn-primario">Sí, darme de baja</button>
+          <a href="/" class="btn em-btn-contorno">No, quiero seguir recibiéndolos</a>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

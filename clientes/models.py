@@ -36,6 +36,9 @@ class Cliente(models.Model):
     es_tingo = models.BooleanField('Tingo', default=False)
     no_deseado = models.BooleanField('Cliente no deseado', default=False)
     motivo_no_deseado = models.CharField('Motivo (no deseado)', max_length=255, blank=True)
+    recibe_publicidad = models.BooleanField(
+        'Recibe correos masivos', default=True,
+        help_text='Se desactiva si el cliente se da de baja con el enlace de los correos masivos.')
     notas = models.TextField('Notas internas', blank=True)
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True)

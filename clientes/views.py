@@ -402,13 +402,13 @@ def cliente_crear_ajax(request):
 
 @login_required
 def cliente_marcas(request, pk):
-    """Activa o desactiva las marcas Tingo / No deseado desde cualquier pantalla (AJAX o formulario)."""
+    """Activa o desactiva las marcas Tingo / No deseado / Recibe correos desde cualquier pantalla (AJAX o formulario)."""
     from django.shortcuts import get_object_or_404, redirect
     cliente = get_object_or_404(Cliente, pk=pk)
     if request.method != 'POST':
         return JsonResponse({'ok': False}, status=405)
     marca = request.POST.get('marca')
-    if marca not in ('es_tingo', 'no_deseado'):
+    if marca not in ('es_tingo', 'no_deseado', 'recibe_publicidad'):
         return JsonResponse({'ok': False, 'error': 'Marca inválida.'}, status=400)
     valor = request.POST.get('valor') == '1'
     setattr(cliente, marca, valor)

@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block titulo %}{{ campania.asunto }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="breadcrumb"><ol class="breadcrumb mb-3"><li class="breadcrumb-item"><a href="{% url 'home' %}">Inicio</a></li><li class="breadcrumb-item"><a href="{% url 'correos:lista' %}">Correos masivos</a></li><li class="breadcrumb-item active">{{ campania.asunto|truncatechars:50 }}</li></ol></nav>{% endblock %}
+
+{% block contenido %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="mb-0"><i class="bi bi-envelope-paper me-2"></i>{{ campania.asunto }}</h4>
+  <div class="d-flex gap-2">
+    {% if campania.estado == 'borrador' %}
+    <a href="{% url 'correos:editar' campania.pk %}" class="btn btn-outline-primary"><i class="bi bi-pencil me-1"></i>Editar</a>
+    {% endif %}
+    <form method="post" action="{% url 'correos:duplicar' campania.pk %}" class="m-0">{% csrf_token %}
+      <button class="btn btn-outline-secondary"><i class="bi bi-copy me-1"></i>Duplicar</button>
+    </form>
+    {% if campania.estado != 'enviando' %}
+    <form method="post" action="{% url 'correos:eliminar' campania.pk %}" class="m-0" onsubmit="return confirm('¿Eliminar este correo{% if campania.estado == 'terminada' %} y su historial de envío{% endif %}?');">{% csrf_token %}
+      <button class="btn btn-outline-danger"><i class="bi bi-trash"></i></button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold"><i class="bi bi-eye me-1"></i>Vista previa <span class="fw-normal text-muted small">(así lo verá cada cliente, con su nombre)</span></div>
+      <iframe src="{% url 'correos:vista_previa' campania.pk %}" title="Vista previa del correo" style="width:100%;height:720px;border:0;background:#f4f1ee"></iframe>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="bi bi-people me-1"></i>Destinatarios</div>
+      <div class="card-body">
+        <p class="mb-2">{{ campania.filtros_texto }}.</p>
+        {% if campania.estado == 'borrador' %}
+          <p class="fs-5 mb-1"><strong>{{ por_enviar }}</strong> clientes lo recibirán.</p>
+          {% if muestra %}<p class="small text-muted mb-0">{% for c in muestra %}{{ c.nombre }} {{ c.apellido }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if por_enviar > muestra|length %}…{% endif %}</p>{% endif %}
+        {% else %}
+          <div class="d-flex justify-content-between small mb-1">
+            <span><strong id="n-enviados">{{ contadores.enviados }}</strong> de <strong>{{ contadores.total }}</strong> enviados</span>
+            <span class="text-danger" id="caja-errores" {% if not contadores.errores %}style="display:none"{% endif %}><strong id="n-errores">{{ contadores.errores }}</strong> con error</span>
+          </div>
+          <div class="progress mb-2" style="height:10px">
+            <div class="progress-bar bg-success" id="barra" style="width:{% widthratio contadores.enviados|add:contadores.errores contadores.total 100 %}%"></div>
+          </div>
+          <div class="small" id="estado-envio">
+            {% if campania.estado == 'terminada' %}<i class="bi bi-check-circle-fill text-success me-1"></i>Terminó de enviarse el {{ campania.terminada|date:"d/m/Y \a \l\a\s H:i" }}.
+            {% else %}<span class="text-warning"><i class="bi bi-hourglass-split me-1"></i>Envío en curso. Deja esta página abierta hasta que termine.</span>{% endif %}
+          </div>
+          {% if campania.estado == 'enviando' %}
+          <button type="button" class="btn btn-warning btn-sm mt-2" id="btn-continuar"><i class="bi bi-play-fill me-1"></i>Continuar el envío</button>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+      <div class="card-header fw-semibold"><i class="bi bi-send-check me-1"></i>1. Envía una prueba</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'correos:prueba' campania.pk %}" class="d-flex gap-2 align-items-end">
+          {% csrf_token %}
+          <div class="flex-grow-1">{{ prueba_form.correo|as_crispy_field }}</div>
+          <button class="btn btn-outline-primary mb-3"><i class="bi bi-send me-1"></i>Enviar prueba</button>
+        </form>
+        <p class="small text-muted mb-0">Revisa cómo se ve en tu bandeja (y que no haya caído en spam) antes de mandarlo a todos.</p>
+      </div>
+    </div>
+
+    {% if campania.estado == 'borrador' %}
+    <div class="card shadow-sm border-primary mb-3">
+      <div class="card-header fw-semibold"><i class="bi bi-send-fill me-1"></i>2. Envíalo a los clientes</div>
+      <div class="card-body">
+        <form method="post" action="{% url 'correos:iniciar' campania.pk %}"
+              onsubmit="return confirm('Se enviará a {{ por_enviar }} clientes y ya no se podrá editar. ¿Continuar?');">
+          {% csrf_token %}
+          <button class="btn btn-primary w-100" {% if not por_enviar %}disabled{% endif %}>
+            <i class="bi bi-send-fill me-1"></i>Enviar a {{ por_enviar }} cliente{{ por_enviar|pluralize }}
+          </button>
+        </form>
+        <p class="small text-muted mt-2 mb-0">
+          Se envían de 10 en 10 mientras esta página está abierta. Si la cierras, el envío se pausa y puedes continuarlo después.
+          Si el correo de la agencia es de Gmail, el límite es de unos 500 correos al día (2,000 con Google Workspace).
+        </p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if errores %}
+    <div class="card shadow-sm border-danger">
+      <div class="card-header fw-semibold text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Correos con error</div>
+      <ul class="list-group list-group-flush small">
+        {% for e in errores %}<li class="list-group-item"><strong>{{ e.nombre }}</strong> &lt;{{ e.email }}&gt;<br><span class="text-muted">{{ e.error }}</span></li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if campania.estado == 'enviando' %}
+<script>
+// Envío por lotes: la página pide al servidor un lote tras otro hasta terminar
+(function () {
+  var url = '{% url "correos:lote" campania.pk %}';
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var boton = document.getElementById('btn-continuar');
+  var estado = document.getElementById('estado-envio');
+  var enviando = false;
+
+  function pintar(d) {
+    document.getElementById('n-enviados').textContent = d.enviados;
+    document.getElementById('n-errores').textContent = d.errores;
+    document.getElementById('caja-errores').style.display = d.errores ? '' : 'none';
+    var hechos = d.enviados + d.errores;
+    document.getElementById('barra').style.width = (d.total ? Math.round(hechos * 100 / d.total) : 100) + '%';
+  }
+
+  function siguiente() {
+    fetch(url, {method: 'POST', headers: {'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.d.error || 'Error del servidor');
+        pintar(res.d);
+        if (res.d.terminado) {
+          estado.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i>¡Listo! Terminó de enviarse.';
+          boton.remove();
+          setTimeout(function () { location.href = location.pathname; }, 1500);
+        } else {
+          setTimeout(siguiente, 800);  // una pausa corta entre lotes
+        }
+      })
+      .catch(function (e) {
+        enviando = false;
+        boton.disabled = false;
+        estado.innerHTML = '<span class="text-danger"><i class="bi bi-x-octagon-fill me-1"></i>Se pausó el envío: ' +
+                           e.message + '</span>';
+      });
+  }
+
+  function empezar() {
+    if (enviando) return;
+    enviando = true;
+    boton.disabled = true;
+    estado.innerHTML = '<span class="text-warning"><i class="bi bi-hourglass-split me-1"></i>Enviando… deja esta página abierta hasta que termine.</span>';
+    siguiente();
+  }
+
+  boton.addEventListener('click', empezar);
+  window.addEventListener('beforeunload', function (e) { if (enviando) { e.preventDefault(); e.returnValue = ''; } });
+  if (new URLSearchParams(location.search).get('enviar') === '1') empezar();
+})();
+</script>
+{% endif %}
+{% endblock %}

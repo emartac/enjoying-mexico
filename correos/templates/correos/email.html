@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ campania.asunto }}</title>
+</head>
+{# Correo masivo de Enjoying México: tablas y estilos en línea para que se vea bien en Gmail, Outlook y el celular #}
+<body style="margin:0;padding:0;background:#f4f1ee;font-family:Arial,Helvetica,sans-serif;color:#2B2230;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ee;">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;">
+      <tr><td style="height:6px;background:#C94488;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td align="center" style="padding:22px 24px 10px;">
+        <a href="{{ sitio_url }}" target="_blank"><img src="{{ logo_url }}" alt="Enjoying México" width="180" style="display:block;border:0;width:180px;max-width:60%;height:auto;"></a>
+      </td></tr>
+      {% if imagen_url %}
+      <tr><td style="padding:10px 0 0;">
+        <img src="{{ imagen_url }}" alt="" width="600" style="display:block;border:0;width:100%;max-width:600px;height:auto;">
+      </td></tr>
+      {% endif %}
+      <tr><td style="padding:24px 32px 8px;">
+        {% if titulo %}<h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#2B2230;">{{ titulo }}</h1>{% endif %}
+        {% for p in parrafos %}<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#4a4350;">{{ p|linebreaksbr }}</p>{% endfor %}
+      </td></tr>
+      {% if campania.boton_texto and campania.boton_url %}
+      <tr><td align="center" style="padding:8px 32px 28px;">
+        <a href="{{ campania.boton_url }}" target="_blank" style="display:inline-block;background:#C94488;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:999px;">{{ campania.boton_texto }}</a>
+      </td></tr>
+      {% endif %}
+      <tr><td style="padding:0 32px 24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF9F4;border-radius:10px;">
+          <tr><td style="padding:14px 18px;font-size:14px;line-height:1.6;color:#4a4350;">
+            ¿Dudas o quieres apartar? Escríbenos por
+            <a href="https://wa.me/{{ whatsapp }}" target="_blank" style="color:#3A8F5C;font-weight:bold;text-decoration:none;">WhatsApp (52) {{ telefono }}</a>.
+          </td></tr>
+        </table>
+      </td></tr>
+      <tr><td align="center" style="padding:18px 24px 24px;border-top:1px solid #EEE5E9;font-size:12px;line-height:1.6;color:#6B6470;">
+        <a href="{{ sitio_url }}" target="_blank" style="color:#C94488;text-decoration:none;font-weight:bold;">{{ sitio }}</a>
+        &nbsp;·&nbsp; <a href="https://www.facebook.com/{{ facebook }}" target="_blank" style="color:#6B6470;">Facebook</a>
+        &nbsp;·&nbsp; <a href="https://www.instagram.com/{{ instagram }}" target="_blank" style="color:#6B6470;">Instagram</a><br>
+        Recibes este correo porque has viajado o te has registrado con Enjoying México.<br>
+        {% if url_baja %}<a href="{{ url_baja }}" target="_blank" style="color:#6B6470;">Ya no quiero recibir estos correos</a>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

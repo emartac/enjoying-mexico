@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+{% block titulo %}{% if campania %}Editar correo{% else %}Nuevo correo masivo{% endif %}{% endblock %}
+{% block breadcrumb %}<nav aria-label="breadcrumb"><ol class="breadcrumb mb-3"><li class="breadcrumb-item"><a href="{% url 'home' %}">Inicio</a></li><li class="breadcrumb-item"><a href="{% url 'correos:lista' %}">Correos masivos</a></li><li class="breadcrumb-item active">{% if campania %}Editar{% else %}Nuevo{% endif %}</li></ol></nav>{% endblock %}
+
+{% block contenido %}
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="bi bi-envelope-paper me-2"></i>{% if campania %}Editar correo{% else %}Nuevo correo masivo{% endif %}</h5></div>
+        <div class="card-body">
+          {{ form.asunto|as_crispy_field }}
+          {{ form.titulo|as_crispy_field }}
+          {{ form.mensaje|as_crispy_field }}
+          {{ form.imagen|as_crispy_field }}
+          <div class="row">
+            <div class="col-md-5">{{ form.boton_texto|as_crispy_field }}</div>
+            <div class="col-md-7">{{ form.boton_url|as_crispy_field }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card shadow-sm mb-3">
+        <div class="card-header fw-semibold"><i class="bi bi-people me-1"></i>¿A quién se envía?</div>
+        <div class="card-body">
+          <p class="small text-muted">Sin marcar ningún "Solo…" se envía a todos los clientes con correo.</p>
+          {{ form.solo_frecuentes|as_crispy_field }}
+          {{ form.solo_tingo|as_crispy_field }}
+          {{ form.quitar_no_deseados|as_crispy_field }}
+          <div class="alert alert-info py-2 mb-0 small" id="conteo">
+            <div><strong id="conteo-total">…</strong> clientes recibirán este correo.</div>
+            <div class="text-muted mt-1" id="conteo-muestra"></div>
+          </div>
+          <p class="small text-muted mt-2 mb-0">No se incluyen clientes sin correo ni los que se dieron de baja con el enlace del correo.</p>
+        </div>
+      </div>
+      <div class="d-grid gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Guardar y ver vista previa</button>
+        <a href="{% if campania %}{% url 'correos:detalle' campania.pk %}{% else %}{% url 'correos:lista' %}{% endif %}" class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Cuántos clientes lo recibirían con los filtros marcados
+(function () {
+  var campos = ['solo_frecuentes', 'solo_tingo', 'quitar_no_deseados'];
+  function actualizar() {
+    var params = new URLSearchParams();
+    campos.forEach(function (c) {
+      var casilla = document.querySelector('[name="' + c + '"]');
+      params.set(c, casilla && casilla.checked ? '1' : '0');
+    });
+    fetch('{% url "correos:contar" %}?' + params.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        document.getElementById('conteo-total').textContent = d.total.toLocaleString('es-MX');
+        document.getElementById('conteo-muestra').textContent =
+          d.muestra.length ? d.muestra.join(', ') + (d.total > d.muestra.length ? '…' : '') : '';
+      });
+  }
+  campos.forEach(function (c) {
+    var casilla = document.querySelector('[name="' + c + '"]');
+    if (casilla) casilla.addEventListener('change', actualizar);
+  });
+  actualizar();
+})();
+</script>
+{% endblock %}

@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     'viajes',
     'reservaciones',
     'tours',
+    'correos',
 ]
 
 MEDIA_URL = '/media/'
