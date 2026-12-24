@@ -95,9 +95,20 @@
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
   .em-fecha-opcion { font-size: .8rem; padding: .3rem .75rem; }
-  /* Calificación de Google: una línea chica debajo del precio */
-  .em-google-calif { display: inline-flex; align-items: center; gap: .3rem; font-size: .82rem; color: var(--em-tinta);
-                     text-decoration: none; margin-bottom: .75rem; }
+  /* Reseñas de Google en versión compacta: tarjetas chicas que se deslizan de lado */
+  .em-google-calif { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--em-tinta);
+                     text-decoration: none; background: #fff; border: 1px solid var(--em-borde); border-radius: 999px;
+                     padding: .3rem .85rem; }
+  .em-resenas-mini { display: flex; gap: .85rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .15rem .1rem .75rem;
+                     margin-bottom: .5rem; scrollbar-width: thin; }
+  .em-resena-mini { flex: 0 0 min(270px, 82%); scroll-snap-align: start; background: var(--em-crema); border: 1px solid #F1E4D6;
+                    border-radius: 14px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .5rem; }
+  .em-resena-mini-texto { font-size: .88rem; line-height: 1.55; color: #4a4350; margin: 0; display: -webkit-box;
+                          -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .em-resena-mini-autor { display: flex; align-items: center; gap: .55rem; margin-top: auto; font-size: .8rem; }
+  .em-resena-mini-autor img, .em-resena-mini-inicial { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .em-resena-mini-inicial { background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); display: inline-flex;
+                            align-items: center; justify-content: center; font-weight: 700; }
   .em-google-calif:hover { color: var(--em-tinta); }
   .em-google-calif:hover .em-google { text-decoration: underline; }
   .em-google-total { color: var(--em-gris); }
@@ -274,6 +285,39 @@
         {% if tour.imagen_incluye %}<img src="{{ tour.imagen_incluye.url }}" alt="" class="img-fluid rounded-4 mt-3" loading="lazy">{% endif %}
       </section>
 
+      {% if google %}
+      {# Reseñas de Google (de la agencia, no del tour), en versión compacta para quien llega directo al tour #}
+      <section class="em-bloque" id="resenas">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div>
+            <div class="em-ceja">Lo que dicen nuestros viajeros</div>
+            <h2 class="mb-0">Reseñas de Enjoying México</h2>
+          </div>
+          <a class="em-google-calif" href="{{ google.url }}" target="_blank" rel="noopener"
+             aria-label="Calificación en Google: {{ google.calificacion|floatformat:1 }}{% if google.total %}, {{ google.total }} reseñas{% endif %}">
+            <span class="em-estrellas" aria-hidden="true">★</span>
+            <strong>{{ google.calificacion|floatformat:1 }}</strong>
+            {% if google.total %}<span class="em-google-total">({{ google.total }})</span>{% endif %}
+            <span class="em-google-total">·</span>
+            <span class="em-google"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC04">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>
+          </a>
+        </div>
+        <div class="em-resenas-mini" tabindex="0" aria-label="Reseñas de Google">
+          {% for r in google.resenas|slice:":6" %}
+          <article class="em-resena-mini">
+            <div class="em-estrellas small" aria-label="5 de 5 estrellas">★★★★★</div>
+            <p class="em-resena-mini-texto">{{ r.texto }}</p>
+            <div class="em-resena-mini-autor">
+              {% if r.foto %}<img src="{{ r.foto }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="em-resena-mini-inicial">{{ r.autor|first|upper }}</span>{% endif %}
+              <div><span class="fw-semibold">{{ r.autor }}</span>{% if r.cuando %} <span class="text-muted">· {{ r.cuando }}</span>{% endif %}</div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        <a href="{{ google.url }}" class="small" target="_blank" rel="noopener">Ver todas las reseñas en Google Maps<i class="bi bi-box-arrow-up-right ms-1"></i></a>
+      </section>
+      {% endif %}
+
       {# En computadora "Antes de apartar" va aquí; en celular, después del recuadro de precios #}
       <section class="em-bloque mb-0 d-none d-lg-block">
         {% include 'tours/public/_antes_de_apartar.html' %}
@@ -289,17 +333,6 @@
         </div>
         {% if tour.costo_frecuente %}
         <div class="em-precio-frecuente mb-3"><i class="bi bi-star-fill me-1"></i>Viajero frecuente: <strong>{{ tour.costo_frecuente|dinero }}</strong></div>
-        {% endif %}
-        {% if google %}
-        {# Calificación de la agencia (no del tour): las reseñas de Google son del negocio completo #}
-        <a class="em-google-calif" href="{{ google.url }}" target="_blank" rel="noopener"
-           title="Calificación de Enjoying México en Google" aria-label="Calificación de Enjoying México en Google: {{ google.calificacion|floatformat:1 }}{% if google.total %}, {{ google.total }} reseñas{% endif %}">
-          <span class="em-estrellas" aria-hidden="true">★</span>
-          <strong>{{ google.calificacion|floatformat:1 }}</strong>
-          {% if google.total %}<span class="em-google-total">({{ google.total }})</span>{% endif %}
-          <span class="em-google-total">·</span>
-          <span class="em-google"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC04">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>
-        </a>
         {% endif %}
         {% if habitaciones %}
         <div class="em-habitaciones mb-3">

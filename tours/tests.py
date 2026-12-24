@@ -813,19 +813,25 @@ class CalificacionGoogleEnDetalleTests(TestCase):
     def setUp(self):
         self.tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
 
-    def test_muestra_la_calificacion_de_la_agencia(self):
+    def test_muestra_las_resenas_en_su_propia_seccion(self):
         from unittest import mock
-        datos = {'calificacion': 4.9, 'total': 120, 'url': 'https://maps.google.com/enjoying', 'resenas': [{'texto': 'x'}]}
+        resenas = [{'texto': f'Viaje increíble número {n}', 'autor': f'Viajero {n}', 'cuando': 'hace un mes'}
+                   for n in range(8)]
+        datos = {'calificacion': 4.9, 'total': 120, 'url': 'https://maps.google.com/enjoying', 'resenas': resenas}
         with mock.patch('tours.resenas.obtener_resenas', return_value=datos):
             resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
-        self.assertContains(resp, 'class="em-google-calif')
         self.assertContains(resp, '<strong>4.9</strong>')
         self.assertContains(resp, '<span class="em-google-total">(120)</span>')
-        self.assertContains(resp, 'title="Calificación de Enjoying México en Google"')
         self.assertContains(resp, 'href="https://maps.google.com/enjoying"')
+        self.assertContains(resp, 'class="em-resena-mini"', count=6)  # versión compacta: máximo 6
+        self.assertContains(resp, 'Viaje increíble número 0')
+        # En la columna del contenido, no en el recuadro de precios
+        html = resp.content.decode()
+        self.assertLess(html.index('id="resenas"'), html.index('id="reserva"'))
 
     def test_sin_datos_de_google_no_aparece(self):
         from unittest import mock
         with mock.patch('tours.resenas.obtener_resenas', return_value=None):
             resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
+        self.assertNotContains(resp, 'id="resenas"')
         self.assertNotContains(resp, 'class="em-google-calif')
