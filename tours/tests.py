@@ -603,7 +603,7 @@ class PagoAMesesTests(TestCase):
         self.assertContains(resp, 'Total $1,584')
         self.assertContains(resp, 'Ya incluye la comisión bancaria')
         resp = self.client.get(reverse('tours:reserva'))
-        self.assertContains(resp, '12 meses</span>')
+        self.assertContains(resp, 'Elige pagar en <strong>3, 6, 9 o 12 meses</strong>')
         self.assertNotContains(resp, '+15.5')  # en Reserva ya no se muestran los porcentajes
 
 

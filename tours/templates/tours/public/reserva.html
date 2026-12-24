@@ -24,6 +24,9 @@
   .em-copiar { border: 0; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro); border-radius: 8px; font-size: .8rem;
                padding: .3rem .6rem; white-space: nowrap; }
   .em-copiar:hover { background: var(--em-rosa); color: #fff; }
+  .em-meses-opciones { display: flex; align-items: center; gap: .6rem; background: var(--em-rosa-claro); color: var(--em-rosa-oscuro);
+                       border-radius: 12px; padding: .7rem 1rem; }
+  .em-meses-opciones i { font-size: 1.3rem; }
 </style>
 {% endblock %}
 
@@ -120,8 +123,10 @@
         <div class="em-tarjeta">
           <div class="em-ceja">Aprovecha</div>
           <h2 class="h3">Paga a meses con tarjeta</h2>
-          <div class="d-flex flex-wrap gap-2 my-3">
-            {% for n, comision in comision_meses %}<span class="em-chip">{{ n }} meses</span>{% endfor %}
+          {# Texto informativo (antes eran "botones" que no hacían nada) #}
+          <div class="em-meses-opciones my-3">
+            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+            <span>Elige pagar en <strong>{% for n, comision in comision_meses %}{% if not forloop.first %}{% if forloop.last %} o {% else %}, {% endif %}{% endif %}{{ n }}{% endfor %} meses</strong></span>
           </div>
           <p class="text-muted small">Aceptamos tarjetas de bancos participantes en Clip y PayPal. *Al precio se suma una comisión bancaria según los meses; en la página de cada tour ves el pago mensual con la comisión incluida.</p>
           <div class="d-flex gap-3 align-items-center mb-3">
