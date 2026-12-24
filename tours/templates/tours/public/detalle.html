@@ -93,6 +93,7 @@
   .em-hab-personas { color: var(--em-rosa); letter-spacing: -.25em; white-space: nowrap; }
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
+  .em-fecha-opcion { font-size: .8rem; padding: .3rem .75rem; }
 
   /* Barra fija en celular y tableta: precio y apartar siempre a la mano. Se esconde
      cuando el recuadro de precios está en pantalla (ahí ya están los mismos datos). */
@@ -299,17 +300,25 @@
         <p class="small mb-3"><i class="bi bi-bookmark-check me-1" style="color: var(--em-rosa);"></i>Aparta con <strong>{{ tour.anticipo|dinero }}</strong> por persona y liquida hasta una semana antes del viaje.</p>
         {% endif %}
 
-        {% if proximas %}
-        <div class="fw-semibold text-uppercase text-muted mb-2" style="letter-spacing:.06em;font-size:.72rem;">Fechas de salida</div>
+        {% if proximas|length > 1 %}
+        {# Varias salidas: la persona elige la suya y se agrega al mensaje de WhatsApp #}
+        <div class="fw-semibold text-uppercase text-muted mb-1" style="letter-spacing:.06em;font-size:.72rem;" id="fechas-titulo">Elige tu fecha de salida</div>
+        <p class="small text-muted mb-2">La incluimos en tu mensaje de WhatsApp.</p>
+        <div class="d-flex flex-wrap gap-1 mb-3" id="fechas-salida" role="group" aria-labelledby="fechas-titulo">
+          {% for f in proximas %}<button type="button" class="em-chip em-fecha-opcion" data-fecha="{{ f|date:'l j \d\e F' }}" aria-pressed="false">{{ f|date:"D j M" }}</button>{% endfor %}
+        </div>
+        {% elif proximas %}
+        <div class="fw-semibold text-uppercase text-muted mb-2" style="letter-spacing:.06em;font-size:.72rem;">Fecha de salida</div>
         <div class="d-flex flex-wrap gap-1 mb-3">
-          {% for f in proximas %}<span class="em-chip em-chip-fecha">{{ f|date:"D j M" }}</span>{% endfor %}
+          <span class="em-chip em-chip-fecha">{{ proximas.0|date:"D j M" }}</span>
         </div>
         {% else %}
         <p class="small text-muted">Próximamente nuevas fechas.</p>
         {% endif %}
 
         <div class="d-grid gap-2 mb-3">
-          <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}" class="btn em-btn-whatsapp btn-lg" target="_blank" rel="noopener">
+          <a href="https://wa.me/525544652641?text={{ mensaje_apartar|urlencode }}" class="btn em-btn-whatsapp btn-lg" target="_blank" rel="noopener"
+             data-wa-base="{{ mensaje_apartar_base }}" data-tour="{{ tour.titulo }}">
             <i class="bi bi-whatsapp me-1"></i>Apartar por WhatsApp
           </a>
           <a href="{% url 'tours:pdf' tour.slug %}" class="btn em-btn-contorno" download="{{ tour.slug }}.pdf">
@@ -345,8 +354,8 @@
     <span class="desde">Desde</span> <span class="monto">{{ tour.costo|dinero }}</span>
     <span class="detalle">por persona{% if tour.anticipo %} · aparta con {{ tour.anticipo|dinero }}{% endif %}</span>
   </a>
-  <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}"
-     class="btn em-btn-whatsapp" target="_blank" rel="noopener">
+  <a href="https://wa.me/525544652641?text={{ mensaje_apartar|urlencode }}"
+     class="btn em-btn-whatsapp" target="_blank" rel="noopener" data-wa-base="{{ mensaje_apartar_base }}" data-tour="{{ tour.titulo }}">
     <i class="bi bi-whatsapp me-1"></i>Apartar
   </a>
 </div>
@@ -364,6 +373,27 @@
     barra.classList.toggle('oculta', visible);
     barra.inert = visible;  // escondida, tampoco se alcanza con el teclado
   }, { threshold: 0.15 }).observe(recuadro);
+})();
+
+// Fecha elegida: los botones de apartar la agregan al mensaje de WhatsApp (tocarla otra vez la quita)
+(function () {
+  const grupo = document.getElementById('fechas-salida');
+  if (!grupo) return;
+  const enlaces = document.querySelectorAll('[data-wa-base]');
+  grupo.addEventListener('click', function (e) {
+    const boton = e.target.closest('[data-fecha]');
+    if (!boton) return;
+    const elegir = boton.getAttribute('aria-pressed') !== 'true';
+    grupo.querySelectorAll('[data-fecha]').forEach(function (b) {
+      const activo = elegir && b === boton;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-pressed', activo);
+    });
+    enlaces.forEach(function (a) {
+      const mensaje = a.dataset.waBase + (elegir ? ' para el ' + boton.dataset.fecha : '');
+      a.href = 'https://wa.me/525544652641?text=' + encodeURIComponent(mensaje);
+    });
+  });
 })();
 </script>
 {% endblock %}

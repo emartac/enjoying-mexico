@@ -129,6 +129,18 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Píxel de Meta: avisa cuando alguien toca un botón de WhatsApp o de llamar, para medir qué
+// anuncios traen gente que escribe. "Lead" si es para apartar; "Contact" si es otra consulta.
+document.addEventListener('click', function (e) {
+  const enlace = e.target.closest('a[href*="wa.me/"], a[href^="tel:"]');
+  if (!enlace || typeof fbq !== 'function') return;
+  let mensaje = '';
+  try { mensaje = new URL(enlace.href).searchParams.get('text') || ''; } catch (err) {}
+  const datos = enlace.dataset.tour ? { content_name: enlace.dataset.tour } : {};
+  fbq('track', /apartar/i.test(mensaje) ? 'Lead' : 'Contact', datos);
+});
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

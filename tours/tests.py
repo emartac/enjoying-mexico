@@ -766,3 +766,27 @@ class AvisoPrivacidadTests(TestCase):
         tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
         resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
         self.assertContains(resp, 'Consulta también nuestro <a href="/privacidad.html">aviso de privacidad</a>')
+
+
+class MensajeApartarTests(TestCase):
+    def test_una_salida_ya_lleva_la_fecha_en_el_mensaje(self):
+        from django.utils import dateformat
+        fecha = HOY + datetime.timedelta(days=9)
+        tour = crear_tour('Atlixco', [fecha])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertEqual(resp.context['mensaje_apartar'],
+                         f'Hola, quiero apartar en el tour Atlixco para el {dateformat.format(fecha, r"l j \d\e F")}')
+        self.assertNotContains(resp, 'id="fechas-salida"')
+        self.assertContains(resp, 'data-wa-base="Hola, quiero apartar en el tour Atlixco"', count=2)
+
+    def test_varias_salidas_se_eligen_en_el_recuadro(self):
+        tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9), HOY + datetime.timedelta(days=16)])
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertEqual(resp.context['mensaje_apartar'], 'Hola, quiero apartar en el tour Atlixco')
+        self.assertContains(resp, 'id="fechas-salida"')
+        self.assertContains(resp, 'class="em-chip em-fecha-opcion" data-fecha=', count=2)
+        self.assertContains(resp, 'Elige tu fecha de salida')
+
+    def test_pixel_registra_los_clics_de_whatsapp(self):
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, "fbq('track', /apartar/i.test(mensaje) ? 'Lead' : 'Contact', datos)")

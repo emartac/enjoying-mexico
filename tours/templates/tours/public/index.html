@@ -209,7 +209,8 @@
             <div class="em-tour-acciones">
               <a href="{% url 'tours:detalle' tour.slug %}" class="btn em-btn-contorno">Ver detalles</a>
               <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}"
-                 class="btn em-btn-whatsapp" target="_blank" rel="noopener" aria-label="Apartar {{ tour.titulo }} por WhatsApp" title="Apartar por WhatsApp">
+                 class="btn em-btn-whatsapp" target="_blank" rel="noopener" aria-label="Apartar {{ tour.titulo }} por WhatsApp" title="Apartar por WhatsApp"
+                 data-tour="{{ tour.titulo }}">
                 <i class="bi bi-whatsapp"></i>
               </a>
             </div>

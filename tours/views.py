@@ -124,6 +124,13 @@ class TourDetailView(DetailView):
         ctx['dias_itinerario'] = dias_del_itinerario(tour, ctx['proximas'])
         ctx['regreso'] = regreso_del_tour(tour, ctx['proximas'])  # fecha(s) con texto y hora aprox.
         ctx['habitaciones'] = list(tour.precios_habitacion.all())
+        # Mensaje de WhatsApp para apartar: con una sola salida ya lleva la fecha; con varias,
+        # la persona la elige en el recuadro de precios y la página la agrega al mensaje
+        from django.utils import dateformat
+        ctx['mensaje_apartar_base'] = f'Hola, quiero apartar en el tour {tour.titulo}'
+        ctx['mensaje_apartar'] = ctx['mensaje_apartar_base']
+        if len(ctx['proximas']) == 1:
+            ctx['mensaje_apartar'] += f' para el {dateformat.format(ctx["proximas"][0], r"l j \d\e F")}'
         return ctx
 
 
