@@ -141,6 +141,10 @@ class Tour(models.Model):
                 slug = f'{base}-{n}'
                 n += 1
             self.slug = slug
+        # Fotos recién subidas: reducidas y comprimidas para que el sitio cargue rápido
+        from .imagenes import MAX_LADO, optimizar_subida
+        for campo in ('imagen_principal', 'imagen_index', 'imagen_incluye', 'imagen_itinerario'):
+            optimizar_subida(getattr(self, campo), MAX_LADO[campo])
         super().save(*args, **kwargs)
 
     @property
@@ -196,6 +200,11 @@ class ImagenCarrusel(models.Model):
 
     class Meta:
         ordering = ['orden']
+
+    def save(self, *args, **kwargs):
+        from .imagenes import MAX_LADO, optimizar_subida
+        optimizar_subida(self.imagen, MAX_LADO['imagen'])
+        super().save(*args, **kwargs)
 
 
 class DiaItinerario(models.Model):

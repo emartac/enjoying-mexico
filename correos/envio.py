@@ -60,7 +60,7 @@ def contexto_correo(campania, nombre, base, url_baja=''):
         'titulo': personalizar(campania.titulo, nombre),
         'parrafos': parrafos(personalizar(campania.mensaje, nombre)),
         'imagen_url': f'{base}{campania.imagen.url}' if campania.imagen else '',
-        'logo_url': f'{base}/img/logo.png',
+        'logo_url': f'{base}/img/logo-web.png',
         'sitio_url': base,
         'url_baja': url_baja,
         'whatsapp': empresa.WHATSAPP,

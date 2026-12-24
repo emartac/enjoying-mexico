@@ -131,7 +131,7 @@ class TourDetailView(DetailView):
 # relativa a la carpeta del sitio público
 IMAGENES_COMPARTIR = {
     'portada': 'img/descubre6.jpg',
-    'nosotros': 'img/nosotros/5.png',
+    'nosotros': 'img/nosotros/5.jpg',
     'reserva': 'img/reservaportada.jpeg',
     'terminos': 'img/terminos.jpg',
 }

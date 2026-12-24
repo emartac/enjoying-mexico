@@ -41,7 +41,20 @@ def serve_sitio_publico(request, path=''):
     content_type, _ = mimetypes.guess_type(str(full_path))
     content_type = content_type or 'application/octet-stream'
 
-    return FileResponse(open(full_path, 'rb'), content_type=content_type)
+    # Imágenes, estilos, etc.: el navegador las guarda un día y después solo
+    # pregunta si cambiaron (responde 304 sin volver a mandar el archivo)
+    from django.http import HttpResponseNotModified
+    from django.utils.http import http_date
+    from django.views.static import was_modified_since
+    modificado = full_path.stat().st_mtime
+    if not content_type.startswith('text/html'):
+        if not was_modified_since(request.META.get('HTTP_IF_MODIFIED_SINCE'), modificado):
+            return HttpResponseNotModified()
+    respuesta = FileResponse(open(full_path, 'rb'), content_type=content_type)
+    if not content_type.startswith('text/html'):
+        respuesta['Last-Modified'] = http_date(modificado)
+        respuesta['Cache-Control'] = 'public, max-age=86400'
+    return respuesta
 
 
 # ── Tablero de inicio del panel ─────────────────────────────────────────────

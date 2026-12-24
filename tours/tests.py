@@ -651,3 +651,85 @@ class ResenasGoogleTests(TestCase):
             resp = self.client.get(reverse('tours:index'))
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.context['resenas'])
+
+
+class OptimizarImagenesTests(EditorDeTourBase):
+    """Las fotos se reducen y comprimen al subirlas, y las viejas con el comando."""
+
+    @staticmethod
+    def _bytes(tamano, modo='RGB', formato='PNG', color='red', **guardar):
+        datos = BytesIO()
+        Image.new(modo, tamano, color).save(datos, formato, **guardar)
+        return datos.getvalue()
+
+    def test_reduce_y_pasa_a_jpg(self):
+        from .imagenes import optimizar_bytes
+        nuevo, ext = optimizar_bytes(self._bytes((3000, 2000)), 1600)
+        self.assertEqual(ext, '.jpg')
+        with Image.open(BytesIO(nuevo)) as img:
+            self.assertEqual((img.format, img.size), ('JPEG', (1600, 1067)))
+
+    def test_con_transparencia_se_queda_en_png(self):
+        from .imagenes import optimizar_bytes
+        nuevo, ext = optimizar_bytes(self._bytes((2000, 1000), 'RGBA', color=(255, 0, 0, 0)), 1000)
+        self.assertEqual(ext, '.png')
+        with Image.open(BytesIO(nuevo)) as img:
+            self.assertEqual(img.size, (1000, 500))
+            self.assertEqual(img.mode, 'RGBA')
+
+    def test_jpg_chico_no_se_toca(self):
+        from .imagenes import optimizar_bytes
+        self.assertIsNone(optimizar_bytes(self._bytes((800, 600), formato='JPEG'), 1600))
+
+    def test_gira_la_foto_segun_la_camara(self):
+        from .imagenes import optimizar_bytes
+        exif = Image.Exif()
+        exif[0x0112] = 6  # tomada con el celular de lado
+        nuevo, _ = optimizar_bytes(self._bytes((400, 300), formato='JPEG', exif=exif), 1600)
+        with Image.open(BytesIO(nuevo)) as img:
+            self.assertEqual(img.size, (300, 400))
+
+    def test_al_subir_desde_el_editor_quedan_ligeras(self):
+        grande = SimpleUploadedFile('enorme.png', self._bytes((4000, 3000)), content_type='image/png')
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(carrusel_nuevas=[grande], imagen_principal=SimpleUploadedFile(
+                                    'portada.png', self._bytes((4000, 3000), color='blue'), content_type='image/png')))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        foto = self.tour.carrusel.exclude(pk=self.vieja.pk).get()
+        self.assertTrue(foto.imagen.name.startswith('tours/carrusel/enorme'))
+        self.assertTrue(foto.imagen.name.endswith('.jpg'))
+        with Image.open(foto.imagen.path) as img:
+            self.assertEqual(img.size, (1600, 1200))
+        self.tour.refresh_from_db()
+        self.assertTrue(self.tour.imagen_principal.name.endswith('.jpg'))
+        with Image.open(self.tour.imagen_principal.path) as img:
+            self.assertEqual(img.size, (1920, 1440))
+
+    def test_comando_optimiza_las_ya_subidas(self):
+        from django.core.files.base import ContentFile
+        from django.core.management import call_command
+        from io import StringIO
+        t = self.tour
+        t.imagen_principal.save('vieja.png', ContentFile(self._bytes((3000, 2000))), save=False)
+        t.save()
+        copia = crear_tour('Bernal (prueba 1)', [], imagen_principal=t.imagen_principal.name)
+        viejo = t.imagen_principal.name
+
+        salida = StringIO()
+        call_command('optimizar_imagenes', stdout=salida)
+        self.assertIn('--aplicar', salida.getvalue())
+        t.refresh_from_db()
+        self.assertEqual(t.imagen_principal.name, viejo)  # sin --aplicar no cambia nada
+
+        call_command('optimizar_imagenes', '--aplicar', stdout=StringIO())
+        t.refresh_from_db()
+        copia.refresh_from_db()
+        self.assertTrue(t.imagen_principal.name.endswith('.jpg'))
+        self.assertEqual(copia.imagen_principal.name, t.imagen_principal.name)
+        self.assertFalse(t.imagen_principal.storage.exists(viejo))
+        with Image.open(t.imagen_principal.path) as img:
+            self.assertEqual(img.size, (1920, 1280))
+
+        salida = StringIO()
+        call_command('optimizar_imagenes', '--aplicar', stdout=salida)
+        self.assertIn('ya están optimizadas', salida.getvalue())

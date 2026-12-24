@@ -4,9 +4,9 @@ Variables: imagen_url, titulo, subtitulo (opcional), fecha_texto (ej. "16 y 23 d
 sombreado (suave|normal|fuerte), id_prefijo (opcional, para la vista previa del panel)
 {% endcomment %}
 <div class="tarjeta-em sombra-{{ sombreado|default:'normal' }}"{% if id_prefijo %} id="{{ id_prefijo }}"{% endif %} style="--em-color-fecha: {{ color|default:'#c94488' }};">
-  <img class="tarjeta-em-foto" src="{{ imagen_url }}" alt="{{ titulo }}">
+  <img class="tarjeta-em-foto" src="{{ imagen_url }}" alt="{{ titulo }}" loading="lazy" decoding="async">
   <div class="tarjeta-em-capa">
-    <img class="tarjeta-em-logo" src="/img/logoborde.png" alt="Enjoying México">
+    <img class="tarjeta-em-logo" src="/img/logoborde-web.png" alt="Enjoying México" loading="lazy" decoding="async">
     <div class="tarjeta-em-titulo">{{ titulo }}</div>
     <div class="tarjeta-em-subtitulo"{% if not subtitulo %} style="display:none"{% endif %}>{{ subtitulo|capfirst }}</div>
     <div class="tarjeta-em-fecha"{% if not fecha_texto %} style="display:none"{% endif %}><span>{{ fecha_texto }}</span></div>

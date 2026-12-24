@@ -151,6 +151,13 @@ class SitioPublicoRutasTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(b''.join(r.streaming_content), b'hola')
 
+    def test_el_navegador_guarda_los_archivos(self):
+        r = self.client.get('/hola.txt')
+        self.assertEqual(r['Cache-Control'], 'public, max-age=86400')
+        # Si no cambió desde la última vez, no se vuelve a mandar
+        r2 = self.client.get('/hola.txt', HTTP_IF_MODIFIED_SINCE=r['Last-Modified'])
+        self.assertEqual(r2.status_code, 304)
+
     def test_no_sirve_archivos_ocultos_ni_fuera_de_la_carpeta(self):
         for ruta in ['/.secreto', '/../sitio_hermano/privado.txt', '/%2e%2e/sitio_hermano/privado.txt']:
             with self.subTest(ruta=ruta):
