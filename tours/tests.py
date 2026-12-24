@@ -733,3 +733,20 @@ class OptimizarImagenesTests(EditorDeTourBase):
         salida = StringIO()
         call_command('optimizar_imagenes', '--aplicar', stdout=salida)
         self.assertIn('ya están optimizadas', salida.getvalue())
+
+
+class BarraReservaCelularTests(TestCase):
+    def test_detalle_lleva_barra_fija_con_precio_y_apartar(self):
+        tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)], anticipo=Decimal('700'))
+        resp = self.client.get(reverse('tours:detalle', args=[tour.slug]))
+        self.assertContains(resp, 'id="barra-reserva"')
+        self.assertContains(resp, 'aparta con $700')
+        self.assertContains(resp, 'href="#reserva"')
+        self.assertContains(resp, 'id="reserva"')
+
+    def test_sin_botones_flotantes_de_redes(self):
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, 'em-whatsapp-flotante')
+        self.assertNotContains(resp, 'Síguenos en Facebook')
+        self.assertNotContains(resp, 'Síguenos en Instagram')
+        self.assertNotContains(resp, 'id="barra-reserva"')  # la barra es solo del detalle

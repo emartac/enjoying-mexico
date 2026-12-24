@@ -93,6 +93,27 @@
   .em-hab-personas { color: var(--em-rosa); letter-spacing: -.25em; white-space: nowrap; }
   .em-meses summary { cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--em-rosa); }
   .em-meses table { font-size: .88rem; }
+
+  /* Barra fija en celular y tableta: precio y apartar siempre a la mano. Se esconde
+     cuando el recuadro de precios está en pantalla (ahí ya están los mismos datos). */
+  .em-barra-reserva { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1045;
+                      display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+                      padding: .65rem 1rem calc(.65rem + env(safe-area-inset-bottom));
+                      background: rgba(255,255,255,.97); backdrop-filter: blur(8px);
+                      border-top: 1px solid var(--em-borde); box-shadow: 0 -6px 20px rgba(43,34,48,.1);
+                      transition: transform .25s ease; }
+  .em-barra-reserva.oculta { transform: translateY(110%); }
+  .em-barra-precio { text-decoration: none; color: var(--em-tinta); line-height: 1.15; min-width: 0; }
+  .em-barra-precio:hover { color: var(--em-tinta); }
+  .em-barra-precio .desde { font-size: .72rem; color: var(--em-gris); text-transform: uppercase; letter-spacing: .05em; }
+  .em-barra-precio .monto { font-size: 1.25rem; font-weight: 700; }
+  .em-barra-precio .detalle { display: block; font-size: .78rem; color: var(--em-gris); white-space: nowrap;
+                              overflow: hidden; text-overflow: ellipsis; }
+  .em-barra-reserva .btn { flex-shrink: 0; padding: .65rem 1.4rem; }
+  @media (max-width: 991.98px) {
+    .em-flotantes { display: none; }  /* la barra ya lleva el botón de WhatsApp */
+    body { padding-bottom: 80px; }    /* para que la barra no tape el final de la página */
+  }
 </style>
 {% endblock %}
 
@@ -251,7 +272,7 @@
 
     {# ── Recuadro de reserva ── #}
     <div class="col-lg-4">
-      <aside class="em-reserva" aria-label="Precio y reservación">
+      <aside class="em-reserva" id="reserva" aria-label="Precio y reservación">
         <div class="small text-muted">Desde</div>
         <div class="d-flex align-items-baseline gap-2 mb-2">
           <span class="monto">{{ tour.costo|dinero }}</span><span class="text-muted small">por persona</span>
@@ -317,4 +338,32 @@
     </div>
   </div>
 </div>
+
+{# ── Barra fija (solo celular y tableta) ── #}
+<div class="em-barra-reserva d-lg-none" id="barra-reserva">
+  <a class="em-barra-precio" href="#reserva" aria-label="Ver precios y fechas de salida">
+    <span class="desde">Desde</span> <span class="monto">{{ tour.costo|dinero }}</span>
+    <span class="detalle">por persona{% if tour.anticipo %} · aparta con {{ tour.anticipo|dinero }}{% endif %}</span>
+  </a>
+  <a href="https://wa.me/525544652641?text={{ 'Hola, quiero apartar en el tour '|add:tour.titulo|urlencode }}"
+     class="btn em-btn-whatsapp" target="_blank" rel="noopener">
+    <i class="bi bi-whatsapp me-1"></i>Apartar
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// La barra fija se esconde mientras el recuadro de precios está en pantalla
+(function () {
+  const barra = document.getElementById('barra-reserva');
+  const recuadro = document.getElementById('reserva');
+  if (!barra || !recuadro || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function (entradas) {
+    const visible = entradas[0].isIntersecting;
+    barra.classList.toggle('oculta', visible);
+    barra.inert = visible;  // escondida, tampoco se alcanza con el teclado
+  }, { threshold: 0.15 }).observe(recuadro);
+})();
+</script>
 {% endblock %}
