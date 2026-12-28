@@ -839,3 +839,26 @@ class CalificacionGoogleEnDetalleTests(TestCase):
             resp = self.client.get(reverse('tours:detalle', args=[self.tour.slug]))
         self.assertNotContains(resp, 'id="resenas"')
         self.assertNotContains(resp, 'class="em-google-calif')
+
+
+class AvisoCookiesTests(TestCase):
+    def test_barra_de_aviso_en_todas_las_paginas(self):
+        tour = crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
+        for url in [reverse('tours:index'), reverse('tours:detalle', args=[tour.slug]), '/nosotros.html', '/privacidad.html']:
+            resp = self.client.get(url)
+            self.assertContains(resp, 'id="aviso-cookies"', msg_prefix=url)
+            self.assertContains(resp, 'data-cookies="rechazadas"', msg_prefix=url)
+            self.assertContains(resp, 'data-cookies="aceptadas"', msg_prefix=url)
+            self.assertContains(resp, 'href="/privacidad.html#cookies"', msg_prefix=url)
+
+    def test_el_pixel_no_se_carga_si_lo_rechazaron(self):
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, "if (window.emCookies !== 'rechazadas') {")
+        self.assertContains(resp, "fbq('consent', 'revoke')")
+        # Sin JavaScript no se puede elegir, así que tampoco se manda el píxel
+        self.assertNotContains(resp, 'facebook.com/tr?')
+
+    def test_el_aviso_de_privacidad_permite_cambiar_la_eleccion(self):
+        resp = self.client.get('/privacidad.html')
+        self.assertContains(resp, 'data-cookies-reabrir')
+        self.assertContains(resp, 'Google Maps')

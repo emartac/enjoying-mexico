@@ -23,8 +23,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <title>{% block titulo %}Enjoying México | Tours en México{% endblock %}</title>
-<!-- Píxel de Facebook (estaba en las páginas HTML viejas) -->
+<!-- Píxel de Facebook. No se carga si la persona rechazó las cookies en la barra de aviso
+     (al final de la página); mientras no elija, sí se carga (en México basta avisar y dejar rechazar). -->
 <script>
+  window.emCookies = (function () { try { return localStorage.getItem('em_cookies'); } catch (e) { return null; } })();
+  if (window.emCookies !== 'rechazadas') {
   !function(f,b,e,v,n,t,s)
   {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
   n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -35,10 +38,8 @@
   'https://connect.facebook.net/en_US/fbevents.js');
   fbq('init', '2323231457713427');
   fbq('track', 'PageView');
+  }
 </script>
-<noscript><img height="1" width="1" style="display:none"
-  src="https://www.facebook.com/tr?id=2323231457713427&ev=PageView&noscript=1"
-/></noscript>
 {% include 'tours/public/_estilos.html' %}
 {% block extra_head %}{% endblock %}
 </head>
@@ -127,6 +128,17 @@
   </a>
 </div>
 
+{# Aviso de cookies: sale en la primera visita hasta que la persona acepte o rechace #}
+<div class="em-cookies" id="aviso-cookies" role="region" aria-label="Aviso de cookies" hidden>
+  <p class="mb-0"><i class="bi bi-cookie me-1" aria-hidden="true"></i>Usamos cookies propias y el Píxel de Meta (Facebook) para que el sitio
+    funcione, medir nuestros anuncios y mostrarte tours que te pueden interesar.
+    Más información en nuestro <a href="/privacidad.html#cookies">Aviso de privacidad</a>.</p>
+  <div class="em-cookies-botones">
+    <button type="button" class="btn btn-outline-secondary" data-cookies="rechazadas">Rechazar</button>
+    <button type="button" class="btn em-btn-primario" data-cookies="aceptadas">Aceptar</button>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 // Píxel de Meta: avisa cuando alguien toca un botón de WhatsApp o de llamar, para medir qué
@@ -139,6 +151,39 @@ document.addEventListener('click', function (e) {
   const datos = enlace.dataset.tour ? { content_name: enlace.dataset.tour } : {};
   fbq('track', /apartar/i.test(mensaje) ? 'Lead' : 'Contact', datos);
 });
+
+// Aviso de cookies: guarda la elección en el navegador. Si rechaza, el Píxel deja de enviar
+// datos desde ese momento y ya no se carga en las siguientes páginas.
+(function () {
+  const aviso = document.getElementById('aviso-cookies');
+  if (!aviso) return;
+  if (!window.emCookies) aviso.hidden = false;
+  aviso.addEventListener('click', function (e) {
+    const boton = e.target.closest('[data-cookies]');
+    if (!boton) return;
+    const eleccion = boton.dataset.cookies;
+    try { localStorage.setItem('em_cookies', eleccion); } catch (err) {}
+    window.emCookies = eleccion;
+    if (eleccion === 'rechazadas') {
+      if (typeof fbq === 'function') fbq('consent', 'revoke');
+      const dominio = location.hostname.replace(/^www\./, '');
+      ['_fbp', '_fbc'].forEach(function (nombre) {
+        document.cookie = nombre + '=; Max-Age=0; path=/';
+        document.cookie = nombre + '=; Max-Age=0; path=/; domain=.' + dominio;
+      });
+    }
+    aviso.hidden = true;
+  });
+  // Botón "Cambiar mis preferencias de cookies" (en el Aviso de privacidad)
+  document.querySelectorAll('[data-cookies-reabrir]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      try { localStorage.removeItem('em_cookies'); } catch (err) {}
+      window.emCookies = null;
+      aviso.hidden = false;
+      aviso.querySelector('[data-cookies="aceptadas"]').focus();
+    });
+  });
+})();
 </script>
 {% block scripts %}{% endblock %}
 </body>

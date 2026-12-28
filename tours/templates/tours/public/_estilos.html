@@ -92,6 +92,20 @@
                           box-shadow: 0 6px 18px rgba(0,0,0,.25); transition: transform .15s; }
   .em-whatsapp-flotante:hover { color: #fff; transform: scale(1.07); }
 
+  /* Aviso de cookies (abajo, encima del botón de WhatsApp mientras no elijan) */
+  .em-cookies { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 1050; max-width: 780px; margin: 0 auto;
+                display: flex; align-items: center; gap: 1rem; padding: .9rem 1.1rem; font-size: .85rem; line-height: 1.45;
+                background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio);
+                box-shadow: 0 10px 30px rgba(43,34,48,.18); }
+  .em-cookies[hidden] { display: none; }
+  .em-cookies .bi-cookie { color: var(--em-rosa); }
+  .em-cookies-botones { display: flex; gap: .5rem; flex-shrink: 0; }
+  .em-cookies-botones .btn { border-radius: 999px; font-weight: 600; font-size: .85rem; padding: .45rem 1.1rem; }
+  @media (max-width: 575.98px) {
+    .em-cookies { flex-direction: column; align-items: stretch; gap: .7rem; left: .6rem; right: .6rem; bottom: .6rem; }
+    .em-cookies-botones .btn { flex: 1; }
+  }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
   html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 </style>
