@@ -458,13 +458,15 @@ def camionetas_accion(request, pk):
     elif accion in ('agregar', 'editar'):
         nombre = request.POST.get('nombre', '').strip()[:60]
         datos = {'asientos': _numero(request.POST.get('asientos')),
+                 'coordinador': request.POST.get('coordinador', '').strip()[:80],
                  'operador': request.POST.get('operador', '').strip()[:80]}
         if accion == 'agregar':
             total = viaje.camionetas.count()
             Camioneta.objects.create(viaje=viaje, nombre=nombre or f'Camioneta {total + 1}', orden=total + 1, **datos)
         elif camioneta:
             camioneta.nombre = nombre or camioneta.nombre
-            camioneta.asientos, camioneta.operador = datos['asientos'], datos['operador']
+            for campo, valor in datos.items():
+                setattr(camioneta, campo, valor)
             camioneta.save()
     elif accion == 'eliminar' and camioneta:
         camioneta.delete()  # sus viajeros regresan a "Sin asignar"

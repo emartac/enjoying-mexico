@@ -37,7 +37,8 @@ def grupos_de_viajeros(viaje, camioneta=None):
 
     Un grupo por habitación (aunque la compartan varias reservaciones); en viajes
     de un día, uno por reservación. El coordinador y el operador van sin numerar.
-    Con camioneta, solo los viajeros que van en ella (el staff sale en la lista completa)."""
+    Con camioneta, solo los viajeros que van en ella, más su coordinador y su operador
+    (el staff de "Habitación Staff" sale en la lista de todo el viaje)."""
     from reservaciones.models import ClienteReservacion
     grupos = OrderedDict()
     viajeros = (ClienteReservacion.objects
@@ -58,6 +59,12 @@ def grupos_de_viajeros(viaje, camioneta=None):
         grupo = grupos.setdefault(clave, {'etiqueta': etiqueta, 'hotel': hotel, 'personas': []})
         grupo['personas'].append((str(cr.cliente), cr.cliente.telefono, False))
 
+    if camioneta:
+        # La lista de una camioneta cierra con su coordinador y su operador
+        for puesto, nombre in (('COORDINADOR(A)', camioneta.coordinador), ('OPERADOR', camioneta.operador)):
+            if nombre:
+                grupo = grupos.setdefault(('personal', puesto), {'etiqueta': '', 'hotel': '', 'personas': []})
+                grupo['personas'].append((f'{puesto}: {nombre}', '', True))
     for staff in ([] if camioneta else viaje.staff.select_related('habitacion__tipo')):
         puesto = staff.get_puesto_display().upper()
         texto = f'{puesto}: {staff.nombre}' if staff.nombre else puesto
@@ -159,7 +166,7 @@ def generar_lista_viajeros(viaje, codigo='', camioneta=None):
     # Renglón bajo el título: la camioneta (si es la lista de una) y el hotel
     subtitulo = []
     if camioneta:
-        subtitulo.append(camioneta.nombre + (f' · Operador: {camioneta.operador}' if camioneta.operador else ''))
+        subtitulo.append(camioneta.nombre)
     # Con un solo hotel se dice una vez arriba; con varios, en cada habitación
     hoteles = {g['hotel'] for g in grupos if g['hotel']}
     if len(hoteles) == 1:

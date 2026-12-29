@@ -200,6 +200,7 @@ class Camioneta(models.Model):
     asientos = models.PositiveSmallIntegerField(
         'Asientos para viajeros', default=0, help_text='0 = sin límite.')
     operador = models.CharField('Operador', max_length=80, blank=True)
+    coordinador = models.CharField('Coordinador(a)', max_length=80, blank=True)
     orden = models.PositiveSmallIntegerField(default=0)
 
     class Meta:

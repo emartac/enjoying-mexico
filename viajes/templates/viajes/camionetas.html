@@ -49,7 +49,7 @@
 
 <p class="text-muted small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>
   Arrastra la <strong>tarjeta de una reservación</strong> para mover a todo el grupo, o a <strong>una persona</strong> para moverla sola.
-  Los cambios se guardan al soltar. En la <strong>Lista de viajeros</strong> puedes imprimir la de cada camioneta.</p>
+  Los cambios se guardan al soltar. Con el botón <i class="bi bi-printer"></i> de cada camioneta sacas su lista, con su coordinador y operador al final.</p>
 
 <!-- Modal: agregar o editar camioneta -->
 <div class="modal fade" id="modalCamioneta" tabindex="-1" aria-labelledby="modalCamionetaLabel" aria-hidden="true">
@@ -69,6 +69,10 @@
           <label class="form-label small mb-1" for="cam-asientos">Asientos para viajeros</label>
           <input type="number" class="form-control" id="cam-asientos" name="asientos" min="0" max="99" placeholder="Ej. 19">
           <div class="form-text">Déjalo en 0 si no quieres límite.</div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="cam-coordinador">Coordinador(a)</label>
+          <input type="text" class="form-control" id="cam-coordinador" name="coordinador" maxlength="80">
         </div>
         <div>
           <label class="form-label small mb-1" for="cam-operador">Operador</label>
@@ -92,6 +96,12 @@
 <script>
 (function () {
   const URL_ACCION = '{% url "viajes:camionetas_accion" viaje.pk %}';
+  const URL_LISTA = '{% url "viajes:lista_viajeros" viaje.pk %}';
+  // El código de la lista: el último que se usó al imprimir este viaje, o el sugerido
+  function codigoLista() {
+    try { return JSON.parse(localStorage.getItem('lista-viajeros-{{ viaje.pk }}') || '{}').codigo || '{{ lista_codigo|escapejs }}'; }
+    catch (e) { return '{{ lista_codigo|escapejs }}'; }
+  }
   const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
   const tablero = document.getElementById('tablero');
   const error = document.getElementById('tablero-error');
@@ -157,8 +167,11 @@
         ocupacion = `<span class="badge ${color}">${suyos.length} / ${c.asientos} asientos</span>` +
           (sobran > 0 ? ` <span class="text-danger fw-semibold">${sobran} de más</span>` : '');
       }
-      const operador = c.operador ? ` · <i class="bi bi-person-badge"></i> ${esc(c.operador)}` : '';
+      const staff = [c.coordinador ? `Coordinador(a): ${esc(c.coordinador)}` : '', c.operador ? `Operador: ${esc(c.operador)}` : '']
+        .filter(Boolean).join(' · ');
+      const operador = staff ? `<div class="mt-1"><i class="bi bi-person-badge me-1"></i>${staff}</div>` : '';
       const acciones = `<span class="acciones">
+        <a class="btn btn-sm btn-outline-primary" href="${URL_LISTA}?camioneta=${c.id}&codigo=${encodeURIComponent(codigoLista())}" target="_blank" rel="noopener" title="Imprimir la lista de ${esc(c.nombre)}" aria-label="Imprimir la lista de ${esc(c.nombre)}"><i class="bi bi-printer"></i></a>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-editar="${c.id}" aria-label="Editar ${esc(c.nombre)}"><i class="bi bi-pencil"></i></button>
         <button type="button" class="btn btn-sm btn-outline-danger" data-eliminar="${c.id}" aria-label="Eliminar ${esc(c.nombre)}"><i class="bi bi-trash"></i></button></span>`;
       html += columna(c.id, `<i class="bi bi-bus-front"></i>${esc(c.nombre)}`, ocupacion + operador, suyos, totalPorRes, '', acciones);
@@ -224,6 +237,7 @@
     form.elements.nombre.value = c ? c.nombre : '';
     form.elements.nombre.placeholder = `Camioneta ${estado.camionetas.length + 1}`;
     form.elements.asientos.value = c ? c.asientos : '';
+    form.elements.coordinador.value = c ? c.coordinador : '';
     form.elements.operador.value = c ? c.operador : '';
     document.getElementById('modalCamionetaLabel').textContent = c ? `Editar ${c.nombre}` : 'Agregar camioneta';
     modal.show();

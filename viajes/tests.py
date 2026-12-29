@@ -351,9 +351,9 @@ class CamionetasTests(TestCase):
 
     def test_agregar_editar_y_eliminar_camionetas(self):
         from .models import Camioneta
-        datos = self._accion(accion='agregar', nombre='', asientos='19', operador='Luis')
+        datos = self._accion(accion='agregar', nombre='', asientos='19', coordinador='Rosa', operador='Luis')
         self.assertEqual(datos['camionetas'], [{'id': Camioneta.objects.get().pk, 'nombre': 'Camioneta 1',
-                                                'asientos': 19, 'operador': 'Luis'}])
+                                                'asientos': 19, 'coordinador': 'Rosa', 'operador': 'Luis'}])
         self._accion(accion='agregar', nombre='La blanca', asientos='')
         c1, c2 = Camioneta.objects.all()
         self.assertEqual((c2.nombre, c2.asientos), ('La blanca', 0))
@@ -422,7 +422,7 @@ class CamionetasTests(TestCase):
     def test_lista_de_viajeros_de_una_camioneta(self):
         from .models import Camioneta
         from .lista_viajeros import grupos_de_viajeros
-        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1', operador='Luis')
+        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1', operador='Luis', coordinador='Paty')
         c2 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 2')
         self._reservar('Ana')
         self._reservar('Beto')
@@ -430,11 +430,15 @@ class CamionetasTests(TestCase):
         ClienteReservacion.objects.filter(cliente__nombre='Ana').update(camioneta=c1)
         ClienteReservacion.objects.filter(cliente__nombre='Beto').update(camioneta=c2)
         nombres = lambda grupos: [f['nombre'] for g in grupos for f in g['filas']]
-        self.assertEqual(nombres(grupos_de_viajeros(self.viaje, c1)), ['Ana X'])
+        # Cada camioneta cierra con su coordinador y operador; el staff general va en la de todo el viaje
+        self.assertEqual(nombres(grupos_de_viajeros(self.viaje, c1)), ['Ana X', 'COORDINADOR(A): Paty', 'OPERADOR: Luis'])
+        self.assertEqual(nombres(grupos_de_viajeros(self.viaje, c2)), ['Beto X'])
         self.assertEqual(nombres(grupos_de_viajeros(self.viaje)), ['Ana X', 'Beto X', 'COORDINADOR(A): Rosa'])
         r = self.client.get(reverse('viajes:lista_viajeros', args=[self.viaje.pk]), {'camioneta': c1.pk})
         self.assertTrue(r.content.startswith(b'%PDF'))
-        self.assertContains(self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])), 'Solo Camioneta 1 (Luis)')
+        html = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])).content.decode()
+        # La camioneta 1 es la opción que sale primero; "Todo el viaje" va al final
+        self.assertLess(html.index('>Camioneta 1 (Luis)</option>'), html.index('>Todo el viaje</option>'))
 
     def test_cambiar_de_viaje_quita_la_camioneta(self):
         from .models import Camioneta

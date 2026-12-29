@@ -16,16 +16,21 @@ Requiere en el contexto: viaje, lista_codigo.
         </div>
         {% with camionetas=viaje.camionetas.all %}{% if camionetas %}
         <div class="mb-3">
-          <label class="form-label" for="lv-camioneta">Viajeros</label>
+          <label class="form-label" for="lv-camioneta">Lista de</label>
           <select class="form-select" id="lv-camioneta" name="camioneta">
+            {% for c in camionetas %}<option value="{{ c.pk }}">{{ c.nombre }}{% if c.operador %} ({{ c.operador }}){% endif %}</option>{% endfor %}
             <option value="">Todo el viaje</option>
-            {% for c in camionetas %}<option value="{{ c.pk }}">Solo {{ c.nombre }}{% if c.operador %} ({{ c.operador }}){% endif %}</option>{% endfor %}
           </select>
         </div>
-        {% endif %}{% endwith %}
         <p class="small text-muted mb-0">
-          El coordinador y el operador salen en la lista {% if viaje.camionetas.exists %}de todo el viaje {% endif %}si los capturas en <strong>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</strong>.
+          La lista de cada camioneta lleva al final a su coordinador y operador (se capturan en <strong>Camionetas</strong>).
+          En la de todo el viaje salen los de <strong>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</strong>.
         </p>
+        {% else %}
+        <p class="small text-muted mb-0">
+          El coordinador y el operador salen en la lista si los capturas en <strong>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</strong>.
+        </p>
+        {% endif %}{% endwith %}
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>

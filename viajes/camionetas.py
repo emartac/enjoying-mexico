@@ -16,7 +16,8 @@ def estado_tablero(viaje):
     camionetas = list(viaje.camionetas.all())
     ids = {c.pk for c in camionetas}
     return {
-        'camionetas': [{'id': c.pk, 'nombre': c.nombre, 'asientos': c.asientos, 'operador': c.operador}
+        'camionetas': [{'id': c.pk, 'nombre': c.nombre, 'asientos': c.asientos,
+                        'coordinador': c.coordinador, 'operador': c.operador}
                        for c in camionetas],
         'viajeros': [{
             'id': cr.pk,
