@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+{% block titulo %}Camionetas · {{ viaje.nombre }}{% endblock %}
+{% block breadcrumb %}<nav aria-label="breadcrumb"><ol class="breadcrumb mb-3"><li class="breadcrumb-item"><a href="{% url 'home' %}">Inicio</a></li><li class="breadcrumb-item"><a href="{% url 'viajes:lista' %}">Viajes</a></li><li class="breadcrumb-item"><a href="{% url 'viajes:detalle' viaje.pk %}">{{ viaje.destino }}</a></li><li class="breadcrumb-item active">Camionetas</li></ol></nav>{% endblock %}
+
+{% block extra_head %}
+<style>
+  .tablero { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(270px, 1fr); gap: 1rem;
+             overflow-x: auto; padding-bottom: .5rem; align-items: start; }
+  .tablero-columna { background: #f4f5f7; border: 1px solid #e3e5e8; border-radius: 12px; display: flex; flex-direction: column; }
+  .tablero-columna.sin-asignar { background: #fff8e6; border-color: #f3d98b; }
+  .tablero-cabeza { padding: .7rem .8rem .5rem; border-bottom: 1px solid rgba(0,0,0,.06); }
+  .tablero-cabeza h6 { margin: 0; font-weight: 700; display: flex; align-items: center; gap: .4rem; }
+  .tablero-cabeza .acciones { margin-left: auto; display: flex; gap: .2rem; }
+  .tablero-cabeza .acciones .btn { padding: .05rem .35rem; }
+  .tablero-lista { min-height: 140px; padding: .6rem; display: flex; flex-direction: column; gap: .5rem; flex: 1; }
+  .tablero-vacio { color: #8a8f98; font-size: .85rem; text-align: center; padding: 1.5rem .5rem; border: 2px dashed #d5d8dd;
+                   border-radius: 10px; pointer-events: none; }
+  .tarjeta-res { background: #fff; border: 1px solid #dfe2e6; border-radius: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: grab; }
+  .tarjeta-res-cabeza { display: flex; align-items: center; gap: .4rem; padding: .45rem .6rem; font-size: .8rem;
+                        border-bottom: 1px solid #eef0f2; }
+  .tarjeta-res-cabeza .codigo { font-weight: 600; }
+  .tarjeta-res-cabeza .cuantos { margin-left: auto; color: #6c757d; white-space: nowrap; }
+  .tarjeta-res-personas { list-style: none; margin: 0; padding: .3rem; min-height: 8px; }
+  .tablero-persona { display: flex; align-items: center; gap: .45rem; padding: .3rem .4rem; border-radius: 6px; font-size: .88rem; cursor: grab; }
+  .tablero-persona:hover { background: #f1f3f5; }
+  .tablero-persona .bi-grip-vertical, .tarjeta-res-cabeza .bi-grip-vertical { color: #adb5bd; }
+  .tablero-persona .tel { margin-left: auto; color: #8a8f98; font-size: .75rem; white-space: nowrap; }
+  .sortable-ghost { opacity: .35; }
+  .sortable-chosen { box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+  .tablero.guardando { opacity: .6; pointer-events: none; }
+</style>
+{% endblock %}
+
+{% block contenido %}
+{% csrf_token %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <h4 class="mb-0"><i class="bi bi-bus-front me-2"></i>Camionetas · {{ viaje.nombre }}</h4>
+  <div class="d-flex flex-wrap gap-1">
+    <button type="button" class="btn btn-primary" id="btn-agregar-camioneta"><i class="bi bi-plus-lg me-1"></i>Agregar camioneta</button>
+    <button type="button" class="btn btn-outline-success" id="btn-repartir" title="Acomoda a los que faltan sin separar reservaciones"><i class="bi bi-magic me-1"></i>Acomodar a los que faltan</button>
+    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalListaViajeros"><i class="bi bi-printer me-1"></i>Lista de viajeros</button>
+    <a href="{% url 'viajes:detalle' viaje.pk %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Volver al viaje</a>
+  </div>
+</div>
+<p class="text-muted small mb-3" id="tablero-resumen"></p>
+<div id="tablero-error" class="alert alert-danger py-2 small" role="alert" hidden></div>
+
+<div class="tablero" id="tablero" aria-live="polite"></div>
+
+<p class="text-muted small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>
+  Arrastra la <strong>tarjeta de una reservación</strong> para mover a todo el grupo, o a <strong>una persona</strong> para moverla sola.
+  Los cambios se guardan al soltar. En la <strong>Lista de viajeros</strong> puedes imprimir la de cada camioneta.</p>
+
+<!-- Modal: agregar o editar camioneta -->
+<div class="modal fade" id="modalCamioneta" tabindex="-1" aria-labelledby="modalCamionetaLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <form class="modal-content" id="form-camioneta">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalCamionetaLabel">Camioneta</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="camioneta">
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="cam-nombre">Nombre</label>
+          <input type="text" class="form-control" id="cam-nombre" name="nombre" maxlength="60" placeholder="Camioneta 1">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="cam-asientos">Asientos para viajeros</label>
+          <input type="number" class="form-control" id="cam-asientos" name="asientos" min="0" max="99" placeholder="Ej. 19">
+          <div class="form-text">Déjalo en 0 si no quieres límite.</div>
+        </div>
+        <div>
+          <label class="form-label small mb-1" for="cam-operador">Operador</label>
+          <input type="text" class="form-control" id="cam-operador" name="operador" maxlength="80">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% include 'viajes/partials/modal_lista_viajeros.html' %}
+{{ tablero|json_script:"tablero-datos" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+(function () {
+  const URL_ACCION = '{% url "viajes:camionetas_accion" viaje.pk %}';
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  const tablero = document.getElementById('tablero');
+  const error = document.getElementById('tablero-error');
+  let estado = JSON.parse(document.getElementById('tablero-datos').textContent);
+  let ordenables = [];
+
+  const ESTADOS = { pendiente: 'Pendiente', confirmada: 'Confirmada' };
+  function esc(texto) {
+    return String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function tarjetas(viajeros, totalPorRes) {
+    // Una tarjeta por reservación, con sus viajeros que van en esta columna
+    const grupos = [];
+    const indice = {};
+    viajeros.forEach(function (v) {
+      if (!(v.reservacion in indice)) { indice[v.reservacion] = grupos.length; grupos.push([]); }
+      grupos[indice[v.reservacion]].push(v);
+    });
+    return grupos.map(function (g) {
+      const r = g[0];
+      const total = totalPorRes[r.reservacion];
+      const cuantos = g.length === total ? `${total} persona${total === 1 ? '' : 's'}` : `${g.length} de ${total}`;
+      return `<div class="tarjeta-res" data-reservacion="${r.reservacion}">
+        <div class="tarjeta-res-cabeza"><i class="bi bi-grip-vertical"></i>
+          <span class="codigo">${esc(r.codigo)}</span>
+          <span class="badge badge-${esc(r.estado)}">${esc(ESTADOS[r.estado] || r.estado)}</span>
+          <span class="cuantos">${cuantos}</span></div>
+        <ul class="tarjeta-res-personas">${g.map(v => `
+          <li class="tablero-persona" data-id="${v.id}"><i class="bi bi-grip-vertical"></i>
+            <span>${esc(v.nombre)}${v.titular ? ' <span class="badge bg-primary">T</span>' : ''}</span>
+            ${v.telefono ? `<span class="tel">${esc(v.telefono)}</span>` : ''}</li>`).join('')}
+        </ul></div>`;
+    }).join('');
+  }
+
+  function columna(id, titulo, extra, viajeros, totalPorRes, clase, acciones) {
+    const vacio = id === '' ? 'Todos los viajeros tienen camioneta.' : 'Arrastra aquí a los viajeros.';
+    return `<section class="tablero-columna ${clase}" data-columna="${id}">
+      <div class="tablero-cabeza">
+        <h6>${titulo}${acciones}</h6>
+        <div class="small text-muted mt-1">${extra}</div>
+      </div>
+      <div class="tablero-lista">${viajeros.length ? tarjetas(viajeros, totalPorRes) : `<div class="tablero-vacio">${vacio}</div>`}</div>
+    </section>`;
+  }
+
+  function dibujar() {
+    ordenables.forEach(s => s.destroy());
+    ordenables = [];
+    const totalPorRes = {};
+    estado.viajeros.forEach(v => { totalPorRes[v.reservacion] = (totalPorRes[v.reservacion] || 0) + 1; });
+    const sinAsignar = estado.viajeros.filter(v => v.camioneta === null);
+
+    let html = columna('', '<i class="bi bi-person-exclamation"></i>Sin asignar',
+      `${sinAsignar.length} viajero${sinAsignar.length === 1 ? '' : 's'}`, sinAsignar, totalPorRes, 'sin-asignar', '');
+    estado.camionetas.forEach(function (c) {
+      const suyos = estado.viajeros.filter(v => v.camioneta === c.id);
+      let ocupacion = `${suyos.length} viajero${suyos.length === 1 ? '' : 's'}`;
+      if (c.asientos) {
+        const sobran = suyos.length - c.asientos;
+        const color = sobran > 0 ? 'bg-danger' : (sobran === 0 ? 'bg-warning text-dark' : 'bg-success');
+        ocupacion = `<span class="badge ${color}">${suyos.length} / ${c.asientos} asientos</span>` +
+          (sobran > 0 ? ` <span class="text-danger fw-semibold">${sobran} de más</span>` : '');
+      }
+      const operador = c.operador ? ` · <i class="bi bi-person-badge"></i> ${esc(c.operador)}` : '';
+      const acciones = `<span class="acciones">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-editar="${c.id}" aria-label="Editar ${esc(c.nombre)}"><i class="bi bi-pencil"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-eliminar="${c.id}" aria-label="Eliminar ${esc(c.nombre)}"><i class="bi bi-trash"></i></button></span>`;
+      html += columna(c.id, `<i class="bi bi-bus-front"></i>${esc(c.nombre)}`, ocupacion + operador, suyos, totalPorRes, '', acciones);
+    });
+    if (!estado.camionetas.length) {
+      html += `<section class="tablero-columna p-3 text-center text-muted small">
+        <i class="bi bi-bus-front fs-2 d-block mb-2"></i>Este viaje aún no tiene camionetas.<br>
+        Usa <strong>Agregar camioneta</strong>; si el viaje llena dos, agrega dos.</section>`;
+    }
+    tablero.innerHTML = html;
+
+    const total = estado.viajeros.length;
+    document.getElementById('tablero-resumen').innerHTML =
+      `${total} viajero${total === 1 ? '' : 's'} en ${estado.camionetas.length} camioneta${estado.camionetas.length === 1 ? '' : 's'}` +
+      (sinAsignar.length && estado.camionetas.length ? ` · <span class="text-warning-emphasis fw-semibold">${sinAsignar.length} sin asignar</span>` : '');
+    document.getElementById('btn-repartir').disabled = !(sinAsignar.length && estado.camionetas.length);
+
+    const comun = { group: 'tablero', sort: false, animation: 150, fallbackOnBody: true, swapThreshold: .65,
+                    delay: 150, delayOnTouchOnly: true, onAdd: soltar };
+    tablero.querySelectorAll('.tablero-lista').forEach(function (lista) {
+      ordenables.push(Sortable.create(lista, Object.assign({}, comun, { draggable: '.tarjeta-res' })));
+    });
+    tablero.querySelectorAll('.tarjeta-res-personas').forEach(function (lista) {
+      ordenables.push(Sortable.create(lista, Object.assign({}, comun, {
+        draggable: '.tablero-persona',
+        // Dentro de una tarjeta solo caben personas, no otras tarjetas
+        group: { name: 'tablero', put: (a, b, arrastrado) => arrastrado.classList.contains('tablero-persona') },
+      })));
+    });
+  }
+
+  function soltar(evt) {
+    const destino = evt.to.closest('[data-columna]').dataset.columna;
+    const ids = evt.item.classList.contains('tablero-persona')
+      ? [evt.item.dataset.id]
+      : Array.from(evt.item.querySelectorAll('.tablero-persona')).map(li => li.dataset.id);
+    enviar({ accion: 'mover', camioneta: destino, viajeros: ids });
+  }
+
+  function enviar(datos) {
+    const cuerpo = new URLSearchParams();
+    Object.keys(datos).forEach(function (k) {
+      [].concat(datos[k]).forEach(v => cuerpo.append(k, v));
+    });
+    error.hidden = true;
+    tablero.classList.add('guardando');
+    return fetch(URL_ACCION, {
+      method: 'POST', body: cuerpo,
+      headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/x-www-form-urlencoded' },
+    })
+      .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || 'No se pudo guardar.'); return j; }))
+      .then(nuevo => { estado = nuevo; })
+      .catch(e => { error.textContent = e.message || 'No se pudo guardar; revisa tu conexión.'; error.hidden = false; })
+      .finally(() => { tablero.classList.remove('guardando'); dibujar(); });
+  }
+
+  // Agregar, editar y eliminar camionetas
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCamioneta'));
+  const form = document.getElementById('form-camioneta');
+  function abrirModal(c) {
+    form.reset();
+    form.elements.camioneta.value = c ? c.id : '';
+    form.elements.nombre.value = c ? c.nombre : '';
+    form.elements.nombre.placeholder = `Camioneta ${estado.camionetas.length + 1}`;
+    form.elements.asientos.value = c ? c.asientos : '';
+    form.elements.operador.value = c ? c.operador : '';
+    document.getElementById('modalCamionetaLabel').textContent = c ? `Editar ${c.nombre}` : 'Agregar camioneta';
+    modal.show();
+  }
+  document.getElementById('btn-agregar-camioneta').addEventListener('click', () => abrirModal(null));
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const datos = Object.fromEntries(new FormData(form));
+    datos.accion = datos.camioneta ? 'editar' : 'agregar';
+    modal.hide();
+    enviar(datos);
+  });
+  tablero.addEventListener('click', function (e) {
+    const editar = e.target.closest('[data-editar]');
+    const eliminar = e.target.closest('[data-eliminar]');
+    if (editar) abrirModal(estado.camionetas.find(c => String(c.id) === editar.dataset.editar));
+    if (eliminar) {
+      const c = estado.camionetas.find(c => String(c.id) === eliminar.dataset.eliminar);
+      if (confirm(`¿Eliminar ${c.nombre}? Sus viajeros regresan a «Sin asignar».`)) enviar({ accion: 'eliminar', camioneta: c.id });
+    }
+  });
+  document.getElementById('btn-repartir').addEventListener('click', () => enviar({ accion: 'repartir' }));
+
+  dibujar();
+})();
+</script>
+{% endblock %}

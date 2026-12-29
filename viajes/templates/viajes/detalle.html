@@ -8,6 +8,7 @@
   <h4><i class="bi bi-map me-2"></i>{{ viaje.nombre }}</h4>
   <div>
     <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#modalStaff"><i class="bi bi-person-badge me-1"></i>{% if viaje.es_viaje_dia %}Staff{% else %}Habitación Staff{% endif %}</button>
+    <a href="{% url 'viajes:camionetas' viaje.pk %}" class="btn btn-outline-dark"><i class="bi bi-bus-front me-1"></i>Camionetas{% if sin_camioneta %} <span class="badge bg-warning text-dark" title="Viajeros sin camioneta asignada">{{ sin_camioneta }}</span>{% endif %}</a>
     <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalListaViajeros"><i class="bi bi-printer me-1"></i>Lista de viajeros</button>
     {% if grupos_habitacion %}<a href="{% url 'viajes:habitaciones' viaje.pk %}" class="btn btn-outline-info"><i class="bi bi-door-open me-1"></i>Habitaciones</a>{% endif %}
     <a href="{% url 'viajes:editar' viaje.pk %}" class="btn btn-outline-secondary ms-1"><i class="bi bi-pencil me-1"></i>Editar</a>

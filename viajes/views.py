@@ -7,9 +7,10 @@ from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
-from .models import StaffViaje, Viaje, ViajeHabitacion
+from .models import Camioneta, StaffViaje, Viaje, ViajeHabitacion
 from .forms import ViajeForm, ViajeHabitacionForm, PuntoAbordajeFormSet, PreciosTipoForm
 from .lista_viajeros import codigo_sugerido, generar_lista_viajeros
+from .camionetas import estado_tablero, repartir, sin_asignar, viajeros_del_viaje
 
 
 class ViajeListView(LoginRequiredMixin, ListView):
@@ -88,6 +89,7 @@ class ViajeDetailView(LoginRequiredMixin, DetailView):
 
         ctx['puntos_abordaje'] = self.object.puntos_abordaje.all()
         ctx['lista_codigo'] = codigo_sugerido(self.object)
+        ctx['sin_camioneta'] = sin_asignar(self.object)
         ctx['staff_puestos'] = _puestos_staff(self.object)
         ctx['staff_habitaciones'] = _habitaciones_para_staff(self.object)
         from hoteles.models import TipoHabitacion, Habitacion
@@ -422,10 +424,65 @@ def staff_guardar(request, pk):
 
 
 @login_required
+def camionetas(request, pk):
+    """Página para acomodar a los viajeros en las camionetas arrastrándolos."""
+    viaje = get_object_or_404(Viaje, pk=pk)
+    return render(request, 'viajes/camionetas.html', {
+        'viaje': viaje, 'tablero': estado_tablero(viaje), 'lista_codigo': codigo_sugerido(viaje),
+    })
+
+
+def _numero(valor, maximo=99):
+    try:
+        return min(max(int(valor), 0), maximo)
+    except (TypeError, ValueError):
+        return 0
+
+
+@login_required
+def camionetas_accion(request, pk):
+    """Cambios desde la página de camionetas; responde con el tablero actualizado."""
+    viaje = get_object_or_404(Viaje, pk=pk)
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Método no permitido.'}, status=405)
+    accion = request.POST.get('accion')
+    camioneta = None
+    if request.POST.get('camioneta'):
+        camioneta = viaje.camionetas.filter(pk=_numero(request.POST['camioneta'], 10**9)).first()
+        if camioneta is None:
+            return JsonResponse({'error': 'Esa camioneta ya no existe; recarga la página.'}, status=400)
+
+    if accion == 'mover':
+        ids = [_numero(i, 10**9) for i in request.POST.getlist('viajeros')]
+        viajeros_del_viaje(viaje).filter(pk__in=ids).update(camioneta=camioneta)
+    elif accion in ('agregar', 'editar'):
+        nombre = request.POST.get('nombre', '').strip()[:60]
+        datos = {'asientos': _numero(request.POST.get('asientos')),
+                 'operador': request.POST.get('operador', '').strip()[:80]}
+        if accion == 'agregar':
+            total = viaje.camionetas.count()
+            Camioneta.objects.create(viaje=viaje, nombre=nombre or f'Camioneta {total + 1}', orden=total + 1, **datos)
+        elif camioneta:
+            camioneta.nombre = nombre or camioneta.nombre
+            camioneta.asientos, camioneta.operador = datos['asientos'], datos['operador']
+            camioneta.save()
+    elif accion == 'eliminar' and camioneta:
+        camioneta.delete()  # sus viajeros regresan a "Sin asignar"
+    elif accion == 'repartir':
+        repartir(viaje)
+    else:
+        return JsonResponse({'error': 'Acción no válida.'}, status=400)
+    return JsonResponse(estado_tablero(viaje))
+
+
+@login_required
 def lista_viajeros_pdf(request, pk):
     """PDF de la lista de viajeros, con el staff guardado en el viaje."""
     viaje = get_object_or_404(Viaje, pk=pk)
-    pdf = generar_lista_viajeros(viaje, request.GET.get('codigo', '').strip()[:15])
+    camioneta = None
+    if request.GET.get('camioneta', '').isdigit():
+        camioneta = viaje.camionetas.filter(pk=request.GET['camioneta']).first()
+    pdf = generar_lista_viajeros(viaje, request.GET.get('codigo', '').strip()[:15], camioneta)
     respuesta = HttpResponse(pdf, content_type='application/pdf')
     respuesta['Content-Disposition'] = f'inline; filename="lista_viajeros_{viaje.pk}.pdf"'
     return respuesta

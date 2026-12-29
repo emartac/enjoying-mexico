@@ -192,6 +192,25 @@ class StaffViaje(models.Model):
         return f'{self.get_puesto_display()}: {self.nombre}' if self.nombre else self.get_puesto_display()
 
 
+class Camioneta(models.Model):
+    """Unidad de transporte del viaje. Cuando un viaje llena más de una, los viajeros
+    se acomodan en cada una arrastrándolos en la página de camionetas."""
+    viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='camionetas')
+    nombre = models.CharField('Nombre', max_length=60)
+    asientos = models.PositiveSmallIntegerField(
+        'Asientos para viajeros', default=0, help_text='0 = sin límite.')
+    operador = models.CharField('Operador', max_length=80, blank=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = 'Camioneta'
+        verbose_name_plural = 'Camionetas'
+        ordering = ['orden', 'pk']
+
+    def __str__(self):
+        return self.nombre
+
+
 class PuntoAbordaje(models.Model):
     viaje = models.ForeignKey(Viaje, on_delete=models.CASCADE, related_name='puntos_abordaje')
     punto = models.CharField('Punto de abordaje', max_length=200)

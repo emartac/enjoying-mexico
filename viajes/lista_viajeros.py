@@ -32,11 +32,12 @@ def etiqueta_habitacion(habitacion):
     return f'{habitacion.tipo.nombre} {habitacion.numero}'
 
 
-def grupos_de_viajeros(viaje):
+def grupos_de_viajeros(viaje, camioneta=None):
     """Grupos para la lista: [{'etiqueta', 'hotel', 'filas': [(número, nombre, teléfono)]}].
 
     Un grupo por habitación (aunque la compartan varias reservaciones); en viajes
-    de un día, uno por reservación. El coordinador y el operador van sin numerar."""
+    de un día, uno por reservación. El coordinador y el operador van sin numerar.
+    Con camioneta, solo los viajeros que van en ella (el staff sale en la lista completa)."""
     from reservaciones.models import ClienteReservacion
     grupos = OrderedDict()
     viajeros = (ClienteReservacion.objects
@@ -44,6 +45,8 @@ def grupos_de_viajeros(viaje):
                 .exclude(reservacion__estado='cancelada')
                 .select_related('cliente', 'reservacion__habitacion__tipo')
                 .order_by('reservacion__creado', 'reservacion_id', '-es_titular', 'pk'))
+    if camioneta:
+        viajeros = viajeros.filter(camioneta=camioneta)
     for cr in viajeros:
         res = cr.reservacion
         if res.habitacion_id:
@@ -55,7 +58,7 @@ def grupos_de_viajeros(viaje):
         grupo = grupos.setdefault(clave, {'etiqueta': etiqueta, 'hotel': hotel, 'personas': []})
         grupo['personas'].append((str(cr.cliente), cr.cliente.telefono, False))
 
-    for staff in viaje.staff.select_related('habitacion__tipo'):
+    for staff in ([] if camioneta else viaje.staff.select_related('habitacion__tipo')):
         puesto = staff.get_puesto_display().upper()
         texto = f'{puesto}: {staff.nombre}' if staff.nombre else puesto
         habitacion = None if viaje.es_viaje_dia else staff.habitacion
@@ -149,19 +152,26 @@ class PDFListaViajeros(FPDF):
         self.set_y(y + alto)
 
 
-def generar_lista_viajeros(viaje, codigo=''):
-    grupos = grupos_de_viajeros(viaje)
+def generar_lista_viajeros(viaje, codigo='', camioneta=None):
+    grupos = grupos_de_viajeros(viaje, camioneta)
     pdf = PDFListaViajeros(viaje, codigo or codigo_sugerido(viaje))
-    pdf.set_title(f'Lista de viajeros - {viaje.nombre}')
+    pdf.set_title(f'Lista de viajeros - {viaje.nombre}' + (f' - {camioneta.nombre}' if camioneta else ''))
+    # Renglón bajo el título: la camioneta (si es la lista de una) y el hotel
+    subtitulo = []
+    if camioneta:
+        subtitulo.append(camioneta.nombre + (f' · Operador: {camioneta.operador}' if camioneta.operador else ''))
     # Con un solo hotel se dice una vez arriba; con varios, en cada habitación
     hoteles = {g['hotel'] for g in grupos if g['hotel']}
     if len(hoteles) == 1:
-        pdf.hotel = f'Hotel: {hoteles.pop()}'
+        subtitulo.append(f'Hotel: {hoteles.pop()}')
         for g in grupos:
             g['hotel'] = ''
+    pdf.hotel = ' · '.join(subtitulo)
     pdf.add_page()
     if not grupos:
-        pdf._texto(MARGEN, pdf.get_y() + 4, sum(ANCHOS), 8, 'Este viaje aún no tiene viajeros registrados.')
+        pdf._texto(MARGEN, pdf.get_y() + 4, sum(ANCHOS), 8,
+                   'Esta camioneta aún no tiene viajeros asignados.' if camioneta
+                   else 'Este viaje aún no tiene viajeros registrados.')
     limite = pdf.h - 14
     for i, g in enumerate(grupos):
         pendientes = g['filas']

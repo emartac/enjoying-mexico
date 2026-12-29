@@ -85,6 +85,9 @@ class Reservacion(models.Model):
             except Exception:
                 pass
         super().save(*args, **kwargs)
+        # Si la reservación cambió de viaje, sus viajeros quedan sin camioneta en el nuevo
+        (ClienteReservacion.objects.filter(reservacion=self, camioneta__isnull=False)
+         .exclude(camioneta__viaje_id=self.viaje_id).update(camioneta=None))
 
     @property
     def noches(self):
@@ -197,6 +200,10 @@ class ClienteReservacion(models.Model):
     reservacion = models.ForeignKey(Reservacion, on_delete=models.CASCADE, related_name='clientes_reservacion')
     cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT)
     es_titular = models.BooleanField('Es titular', default=False)
+    # En qué camioneta va (cuando el viaje lleva más de una); vacío = sin asignar
+    camioneta = models.ForeignKey(
+        'viajes.Camioneta', on_delete=models.SET_NULL, null=True, blank=True,
+        verbose_name='Camioneta', related_name='viajeros')
 
     class Meta:
         verbose_name = 'Cliente en reservación'
