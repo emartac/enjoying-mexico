@@ -862,3 +862,44 @@ class AvisoCookiesTests(TestCase):
         resp = self.client.get('/privacidad.html')
         self.assertContains(resp, 'data-cookies-reabrir')
         self.assertContains(resp, 'Google Maps')
+
+
+class BuscadorDeToursTests(TestCase):
+    def test_texto_de_busqueda_sin_acentos_con_itinerario_y_palabras_clave(self):
+        tour = crear_tour('Santuario El Rosario', [HOY + datetime.timedelta(days=9)],
+                          descripcion='Bosque de oyameles en Michoacán.', palabras_clave='Mariposas, NIEVE')
+        DiaItinerario.objects.create(tour=tour, dia=1, titulo='Angangueo', actividades='Caminata con las monarcas')
+        texto = tour.texto_busqueda
+        for palabra in ('santuario', 'michoacan', 'oyameles', 'angangueo', 'monarcas', 'mariposas', 'nieve', 'guia'):
+            self.assertIn(palabra, texto.split())
+        self.assertEqual(texto, texto.lower())
+        self.assertNotIn(',', texto)
+
+    def test_la_portada_tiene_el_buscador_y_el_texto_en_cada_tarjeta(self):
+        tour = crear_tour('Tolantongó', [HOY + datetime.timedelta(days=9)], descripcion='Grutas y pozas termales.')
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, 'id="buscador-tours"')
+        self.assertContains(resp, 'placeholder="Busca por lugar o actividad: monarcas, cascadas, playa…"')
+        self.assertContains(resp, f'data-busqueda="{tour.texto_busqueda}"')
+        self.assertIn('tolantongo', tour.texto_busqueda)
+        # Sin resultados de búsqueda: invita a pedirlo por WhatsApp
+        self.assertContains(resp, 'id="avisame-whatsapp"')
+        self.assertContains(resp, 'Hola, busco un tour de ${termino}. ¿Me avisan cuando tengan uno?')
+        self.assertContains(resp, "fbq('track', 'Search', { search_string: termino })")
+
+    def test_buscador_aunque_no_haya_filtros_de_mes(self):
+        crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
+        resp = self.client.get(reverse('tours:index'))
+        self.assertContains(resp, 'id="buscador-tours"')
+        self.assertNotContains(resp, 'data-filtro="mes"')
+
+
+class PalabrasClaveEnElEditorTests(EditorDeTourBase):
+    def test_se_capturan_en_el_editor(self):
+        resp = self.client.get(reverse('tours:editar', args=[self.tour.slug]))
+        self.assertContains(resp, 'name="palabras_clave"')
+        resp = self.client.post(reverse('tours:editar', args=[self.tour.slug]),
+                                self._datos(palabras_clave='mariposas, bosque'))
+        self.assertRedirects(resp, reverse('tours:panel_lista'))
+        self.tour.refresh_from_db()
+        self.assertEqual(self.tour.palabras_clave, 'mariposas, bosque')

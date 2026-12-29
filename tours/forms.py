@@ -45,7 +45,7 @@ class TourForm(forms.ModelForm):
         fields = [
             'titulo', 'duracion',
             'inicio_registro', 'hora_regreso', 'lugar_salida',
-            'titulo_descripcion', 'descripcion',
+            'titulo_descripcion', 'descripcion', 'palabras_clave',
             'costo', 'costo_frecuente', 'anticipo',
             'incluye', 'no_incluye',
             'tipo_transporte', 'hotel', 'hotel_url', 'tiempo_traslado',
@@ -143,6 +143,7 @@ class TourForm(forms.ModelForm):
             Fieldset('Descripción',
                 'titulo_descripcion',
                 'descripcion',
+                'palabras_clave',
             ),
             Fieldset('Costos',
                 Row(Column('costo', css_class='col-md-4'),

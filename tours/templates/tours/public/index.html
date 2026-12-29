@@ -28,6 +28,10 @@
   .em-filtros { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); padding: 1rem 1.25rem; }
   .em-filtro-etiqueta { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--em-gris); }
   .em-filtro-chips { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }
+  .em-buscador { position: relative; }
+  .em-buscador .bi-search { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--em-rosa); pointer-events: none; }
+  .em-buscador input { border-radius: 999px; padding: .7rem 1rem .7rem 2.6rem; border-color: var(--em-borde); background: var(--em-crema); }
+  .em-buscador input:focus { border-color: var(--em-rosa); box-shadow: 0 0 0 .2rem rgba(201,68,136,.2); background: #fff; }
 
   /* Tarjetas de tour */
   .em-tour { background: #fff; border: 1px solid var(--em-borde); border-radius: var(--em-radio); overflow: hidden;
@@ -146,8 +150,15 @@
     </div>
 
     {% if tours %}
-    {% if filtro_meses|length > 1 or filtro_duraciones %}
     <div class="em-filtros mb-4">
+      {# Buscador: filtra las tarjetas mientras se escribe (título, descripción, itinerario, incluye y palabras clave) #}
+      <div class="em-buscador{% if filtro_meses|length > 1 or filtro_duraciones %} mb-3{% endif %}" role="search">
+        <label class="visually-hidden" for="buscador-tours">Buscar tours</label>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" id="buscador-tours" class="form-control" autocomplete="off" enterkeyhint="search"
+               placeholder="Busca por lugar o actividad: monarcas, cascadas, playa…">
+      </div>
+      {% if filtro_meses|length > 1 or filtro_duraciones %}
       <div class="row g-3">
         {% if filtro_meses|length > 1 %}
         <div class="{% if filtro_duraciones %}col-lg-6{% else %}col-12{% endif %}">
@@ -172,12 +183,12 @@
         </div>
         {% endif %}
       </div>
+      {% endif %}
     </div>
-    {% endif %}
 
     <div class="row g-4" id="lista-tours">
       {% for tour in tours %}
-      <div class="col-sm-6 col-lg-4 col-xl-3 em-tour-col" data-meses="{{ tour.claves_mes|join:' ' }}" data-duracion="{{ tour.clave_duracion }}">
+      <div class="col-sm-6 col-lg-4 col-xl-3 em-tour-col" data-meses="{{ tour.claves_mes|join:' ' }}" data-duracion="{{ tour.clave_duracion }}" data-busqueda="{{ tour.texto_busqueda }}">
         <article class="em-tour">
           <a class="em-tour-portada" href="{% url 'tours:detalle' tour.slug %}" aria-label="Ver detalles de {{ tour.titulo }}">
             {% if tour.duracion %}<span class="em-tour-duracion"><i class="bi bi-clock me-1"></i>{{ tour.duracion }}</span>{% endif %}
@@ -221,7 +232,15 @@
     </div>
     <div id="sin-resultados" class="text-center text-muted py-5 d-none">
       <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
-      No hay tours con esos filtros. <button type="button" class="btn btn-link p-0 align-baseline" id="limpiar-filtros">Ver todos</button>
+      <span id="sin-resultados-filtros">No hay tours con esos filtros.</span>
+      {# Si lo que buscan no está, que nos escriban: así sabemos qué destinos piden #}
+      <span id="sin-resultados-busqueda" class="d-none">Por ahora no tenemos tours de «<strong class="text-body" id="termino-buscado"></strong>».
+        <span class="d-block mt-1">Escríbenos y te avisamos cuando salga uno.</span></span>
+      <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+        <a class="btn em-btn-whatsapp d-none" id="avisame-whatsapp" href="https://wa.me/525544652641" target="_blank" rel="noopener">
+          <i class="bi bi-whatsapp me-1"></i>Avísenme por WhatsApp</a>
+        <button type="button" class="btn em-btn-contorno" id="limpiar-filtros">Ver todos los tours</button>
+      </div>
     </div>
     {% else %}
     <div class="text-center text-muted py-5">
@@ -368,14 +387,33 @@
 (function () {
   const columnas = document.querySelectorAll('.em-tour-col');
   if (!columnas.length) return;
-  const filtros = { mes: '', duracion: '' };
+  const filtros = { mes: '', duracion: '', palabras: [] };
   const num = document.getElementById('num-tours');
   const numTexto = document.getElementById('num-tours-texto');
   const vacio = document.getElementById('sin-resultados');
+  const buscador = document.getElementById('buscador-tours');
+
+  // Buscador: sin acentos ni mayúsculas, y "cascadas" encuentra "cascada" (y al revés)
+  const VACIAS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'al', 'un', 'una', 'unos', 'unas',
+                          'con', 'por', 'para', 'tour', 'tours', 'viaje', 'viajes', 'quiero', 'ir', 'a']);
+  function normalizar(texto) {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function raiz(palabra) {
+    if (palabra.length > 4 && /[^aeiou]es$/.test(palabra)) return palabra.slice(0, -2);  // volcanes → volcan
+    if (palabra.length > 3 && palabra.endsWith('s')) return palabra.slice(0, -1);         // cascadas → cascada
+    return palabra;
+  }
+  function palabrasDe(texto) {
+    return normalizar(texto).split(' ').filter(p => p.length > 1 && !VACIAS.has(p)).map(raiz);
+  }
 
   function cumple(col, f) {
+    const texto = ' ' + col.dataset.busqueda;
     return (!f.mes || col.dataset.meses.split(' ').includes(f.mes)) &&
-           (!f.duracion || col.dataset.duracion === f.duracion);
+           (!f.duracion || col.dataset.duracion === f.duracion) &&
+           // Cada palabra debe aparecer como inicio de alguna palabra del tour
+           f.palabras.every(p => texto.includes(' ' + p));
   }
 
   // La duración depende del mes: aparece al elegir un mes, solo con las duraciones de ese mes,
@@ -388,7 +426,7 @@
     let opciones = 0;
     grupoDuracion.querySelectorAll('.em-chip:not([data-valor=""])').forEach(function (boton) {
       const hay = Array.prototype.some.call(columnas, function (col) {
-        return cumple(col, { mes: filtros.mes, duracion: boton.dataset.valor });
+        return cumple(col, { mes: filtros.mes, duracion: boton.dataset.valor, palabras: filtros.palabras });
       });
       boton.classList.toggle('d-none', !hay);
       if (hay) opciones++;
@@ -408,7 +446,38 @@
     num.textContent = visibles;
     numTexto.textContent = visibles === 1 ? 'tour disponible' : 'tours disponibles';
     vacio.classList.toggle('d-none', visibles > 0);
+    // Sin resultados por lo que escribieron: invitamos a pedirlo por WhatsApp
+    const termino = buscador ? buscador.value.trim() : '';
+    const porBusqueda = visibles === 0 && filtros.palabras.length > 0;
+    document.getElementById('sin-resultados-filtros').classList.toggle('d-none', porBusqueda);
+    document.getElementById('sin-resultados-busqueda').classList.toggle('d-none', !porBusqueda);
+    const avisame = document.getElementById('avisame-whatsapp');
+    avisame.classList.toggle('d-none', !porBusqueda);
+    if (porBusqueda) {
+      document.getElementById('termino-buscado').textContent = termino;
+      avisame.href = 'https://wa.me/525544652641?text=' +
+        encodeURIComponent(`Hola, busco un tour de ${termino}. ¿Me avisan cuando tengan uno?`);
+    }
     actualizarDuracion();
+  }
+
+  if (buscador) {
+    let espera;
+    buscador.addEventListener('input', function () {
+      filtros.palabras = palabrasDe(buscador.value);
+      aplicar();
+      // Píxel de Meta: qué buscan (cuando dejan de escribir), para saber qué destinos piden
+      clearTimeout(espera);
+      espera = setTimeout(function () {
+        const termino = buscador.value.trim();
+        if (termino.length >= 3 && typeof fbq === 'function') fbq('track', 'Search', { search_string: termino });
+      }, 1500);
+    });
+    // En el celular, "Buscar" en el teclado solo lo cierra (ya se filtró al escribir)
+    buscador.addEventListener('keydown', function (e) { if (e.key === 'Enter') buscador.blur(); });
+    // Enlaces como /?q=monarcas#tours llegan ya filtrados
+    const inicial = new URLSearchParams(location.search).get('q');
+    if (inicial) { buscador.value = inicial; filtros.palabras = palabrasDe(inicial); aplicar(); }
   }
 
   function elegir(grupo, boton) {
@@ -440,6 +509,8 @@
   actualizarDuracion();
 
   document.getElementById('limpiar-filtros').addEventListener('click', function () {
+    if (buscador) { buscador.value = ''; filtros.palabras = []; }
+    if (!document.querySelector('[data-filtro]')) aplicar();
     document.querySelectorAll('[data-filtro]').forEach(function (grupo) {
       elegir(grupo, grupo.querySelector('[data-valor=""]'));
     });

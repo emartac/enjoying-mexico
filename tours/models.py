@@ -76,6 +76,10 @@ class Tour(models.Model):
     hora_regreso = models.CharField('Hora / fecha de regreso', max_length=100, help_text='Ej: 10:30 PM')
     titulo_descripcion = models.CharField('Título de la descripción', max_length=200)
     descripcion = models.TextField('Descripción')
+    palabras_clave = models.CharField(
+        'Palabras clave para el buscador', max_length=300, blank=True,
+        help_text='No se ven en la página; ayudan a que encuentren el tour en el buscador. '
+                  'Solo las que no estén ya en el texto, separadas por comas, ej.: mariposas, bosque, nieve.')
     costo = models.DecimalField('Costo', max_digits=10, decimal_places=2)
     costo_frecuente = models.DecimalField('Costo viajero frecuente', max_digits=10, decimal_places=2,
                                           null=True, blank=True)
@@ -146,6 +150,18 @@ class Tour(models.Model):
         for campo in ('imagen_principal', 'imagen_index', 'imagen_incluye', 'imagen_itinerario'):
             optimizar_subida(getattr(self, campo), MAX_LADO[campo])
         super().save(*args, **kwargs)
+
+    @property
+    def texto_busqueda(self):
+        """Todo lo que el buscador del sitio revisa, en minúsculas y sin acentos
+        (así "Tolantongó" y "tolantongo" dan lo mismo; la ñ queda como n, igual que en el buscador)."""
+        partes = [self.titulo, self.titulo_tarjeta, self.subtitulo_tarjeta, self.titulo_descripcion,
+                  self.descripcion, self.incluye, self.hotel, self.palabras_clave]
+        for dia in self.itinerario.all():
+            partes += [dia.titulo, dia.actividades]
+        texto = unicodedata.normalize('NFKD', ' '.join(p for p in partes if p))
+        texto = ''.join(c for c in texto if not unicodedata.combining(c)).lower()
+        return ' '.join(re.sub(r'[^a-z0-9]+', ' ', texto).split())
 
     @property
     def puntos_salida(self):

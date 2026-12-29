@@ -66,7 +66,7 @@ class IndexView(ListView):
         return (Tour.objects
                 .filter(activo=True, fechas__fecha__gte=hoy)
                 .annotate(proxima_fecha=Min('fechas__fecha'))
-                .prefetch_related('fechas')
+                .prefetch_related('fechas', 'itinerario')  # el itinerario entra en el buscador
                 .distinct()
                 .order_by('proxima_fecha'))
 
