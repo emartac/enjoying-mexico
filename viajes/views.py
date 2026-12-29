@@ -469,7 +469,11 @@ def camionetas_accion(request, pk):
                 setattr(camioneta, campo, valor)
             camioneta.save()
     elif accion == 'eliminar' and camioneta:
-        camioneta.delete()  # sus viajeros regresan a "Sin asignar"
+        otra = viaje.camionetas.exclude(pk=camioneta.pk).first()
+        if otra is None:
+            return JsonResponse({'error': 'El viaje necesita al menos una camioneta.'}, status=400)
+        camioneta.viajeros.update(camioneta=otra)  # sus viajeros pasan a la primera que queda
+        camioneta.delete()
     elif accion == 'repartir':
         repartir(viaje)
     else:

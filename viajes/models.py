@@ -69,9 +69,13 @@ class Viaje(models.Model):
         return self.fecha_salida == self.fecha_regreso
 
     def save(self, *args, **kwargs):
+        creando = self._state.adding
         super().save(*args, **kwargs)
         # Las reservaciones guardan su check-in y check-out: que sigan a las del viaje
         self.reservaciones.update(fecha_checkin=self.checkin, fecha_checkout=self.checkout)
+        # Todo viaje nace con una camioneta; si llena otra, se agrega en "Camionetas"
+        if creando and not self.camionetas.exists():
+            Camioneta.objects.create(viaje=self, nombre='Camioneta 1', orden=1)
 
     @property
     def noches_viaje(self):

@@ -33,6 +33,25 @@ def estado_tablero(viaje):
     }
 
 
+def camioneta_para(reservacion):
+    """Camioneta para un viajero nuevo de la reservación: la de sus acompañantes (las familias
+    no se separan); si no, la primera con lugar. None si todas están llenas ("Sin asignar")."""
+    from collections import Counter
+    from reservaciones.models import ClienteReservacion
+    from .models import Camioneta
+    viaje_id = reservacion.viaje_id
+    companero = (ClienteReservacion.objects
+                 .filter(reservacion_id=reservacion.pk, camioneta__viaje_id=viaje_id)
+                 .values_list('camioneta_id', flat=True).first())
+    if companero:
+        return Camioneta.objects.get(pk=companero)
+    camionetas = list(Camioneta.objects.filter(viaje_id=viaje_id))
+    ocupados = Counter(ClienteReservacion.objects
+                       .filter(camioneta__in=camionetas).exclude(reservacion__estado='cancelada')
+                       .values_list('camioneta_id', flat=True))
+    return next((c for c in camionetas if not c.asientos or ocupados[c.pk] < c.asientos), None)
+
+
 def sin_asignar(viaje):
     """Cuántos viajeros faltan por acomodar (0 si el viaje no tiene camionetas)."""
     camionetas = list(viaje.camionetas.values_list('pk', flat=True))

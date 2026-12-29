@@ -330,6 +330,7 @@ class CamionetasTests(TestCase):
         self.client.force_login(User.objects.create_user('admin', password='x'))
         self.viaje = Viaje.objects.create(nombre='Atlixco', destino='Atlixco',
                                           fecha_salida=datetime.date(2027, 3, 6), fecha_regreso=datetime.date(2027, 3, 6))
+        self.c1 = self.viaje.camionetas.get()
         self.url = reverse('viajes:camionetas_accion', args=[self.viaje.pk])
 
     def _reservar(self, *nombres, estado='confirmada', viaje=None):
@@ -341,6 +342,10 @@ class CamionetasTests(TestCase):
             ClienteReservacion.objects.create(reservacion=res, cliente=c, es_titular=i == 0)
         return res
 
+    def _otra(self, **datos):
+        from .models import Camioneta
+        return Camioneta.objects.create(viaje=self.viaje, nombre=datos.pop('nombre', 'Camioneta 2'), orden=2, **datos)
+
     def _accion(self, **datos):
         r = self.client.post(self.url, datos)
         self.assertEqual(r.status_code, 200, r.content)
@@ -349,105 +354,108 @@ class CamionetasTests(TestCase):
     def _camioneta_de(self, nombre):
         return ClienteReservacion.objects.get(cliente__nombre=nombre).camioneta
 
+    def test_todo_viaje_nace_con_camioneta_1_y_los_viajeros_entran_solos(self):
+        self.assertEqual((self.c1.nombre, self.c1.asientos), ('Camioneta 1', 0))
+        self._reservar('Ana', 'Beto')
+        self.assertEqual((self._camioneta_de('Ana'), self._camioneta_de('Beto')), (self.c1, self.c1))
+
+    def test_si_se_llena_pasa_a_la_siguiente_sin_separar_familias(self):
+        from .camionetas import sin_asignar
+        self.c1.asientos = 2
+        self.c1.save()
+        c2 = self._otra()
+        self._reservar('Ana', 'Beto')
+        self._reservar('Caro', 'Dani')   # la 1 ya está llena
+        self.assertEqual([self._camioneta_de(n) for n in ('Ana', 'Beto', 'Caro', 'Dani')], [self.c1, self.c1, c2, c2])
+        self._reservar('Eva', estado='cancelada')
+        c2.asientos = 2
+        c2.save()
+        self._reservar('Fer')            # ya no cabe en ninguna
+        self.assertIsNone(self._camioneta_de('Fer'))
+        self.assertEqual(sin_asignar(self.viaje), 1)
+        detalle = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk]))
+        self.assertContains(detalle, 'title="Viajeros sin camioneta asignada">1</span>')
+        self._accion(accion='repartir')
+        self.assertIsNotNone(self._camioneta_de('Fer'))
+
     def test_agregar_editar_y_eliminar_camionetas(self):
-        from .models import Camioneta
         datos = self._accion(accion='agregar', nombre='', asientos='19', coordinador='Rosa', operador='Luis')
-        self.assertEqual(datos['camionetas'], [{'id': Camioneta.objects.get().pk, 'nombre': 'Camioneta 1',
-                                                'asientos': 19, 'coordinador': 'Rosa', 'operador': 'Luis'}])
-        self._accion(accion='agregar', nombre='La blanca', asientos='')
-        c1, c2 = Camioneta.objects.all()
-        self.assertEqual((c2.nombre, c2.asientos), ('La blanca', 0))
-        self._accion(accion='editar', camioneta=c1.pk, nombre='Sprinter', asientos='20', operador='')
-        c1.refresh_from_db()
-        self.assertEqual((c1.nombre, c1.asientos, c1.operador), ('Sprinter', 20, ''))
+        c2 = self.viaje.camionetas.last()
+        self.assertEqual(datos['camionetas'][1], {'id': c2.pk, 'nombre': 'Camioneta 2', 'asientos': 19,
+                                                  'coordinador': 'Rosa', 'operador': 'Luis'})
+        self._accion(accion='editar', camioneta=c2.pk, nombre='Sprinter', asientos='', coordinador='', operador='Juan')
+        c2.refresh_from_db()
+        self.assertEqual((c2.nombre, c2.asientos, c2.coordinador, c2.operador), ('Sprinter', 0, '', 'Juan'))
         self._reservar('Ana')
-        self._accion(accion='mover', camioneta=c1.pk, viajeros=[ClienteReservacion.objects.get().pk])
-        datos = self._accion(accion='eliminar', camioneta=c1.pk)
-        self.assertEqual([c['nombre'] for c in datos['camionetas']], ['La blanca'])
-        self.assertIsNone(self._camioneta_de('Ana'))  # regresa a "Sin asignar"
+        self._accion(accion='mover', camioneta=c2.pk, viajeros=[ClienteReservacion.objects.get().pk])
+        datos = self._accion(accion='eliminar', camioneta=c2.pk)
+        self.assertEqual([c['nombre'] for c in datos['camionetas']], ['Camioneta 1'])
+        self.assertEqual(self._camioneta_de('Ana'), self.c1)  # regresa a la que queda
+        # La última no se puede eliminar
+        r = self.client.post(self.url, {'accion': 'eliminar', 'camioneta': self.c1.pk})
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(self.viaje.camionetas.exists())
 
     def test_mover_una_persona_o_toda_la_reservacion(self):
-        from .models import Camioneta
-        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1')
-        c2 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 2')
+        c2 = self._otra()
         res = self._reservar('Ana', 'Beto')
         ids = list(res.clientes_reservacion.values_list('pk', flat=True))
-        self._accion(accion='mover', camioneta=c1.pk, viajeros=ids)
-        self.assertEqual((self._camioneta_de('Ana'), self._camioneta_de('Beto')), (c1, c1))
-        datos = self._accion(accion='mover', camioneta=c2.pk, viajeros=[ids[1]])
-        self.assertEqual((self._camioneta_de('Ana'), self._camioneta_de('Beto')), (c1, c2))
-        self.assertEqual({v['nombre']: v['camioneta'] for v in datos['viajeros']}, {'Ana X': c1.pk, 'Beto X': c2.pk})
-        self._accion(accion='mover', camioneta='', viajeros=[ids[0]])
-        self.assertIsNone(self._camioneta_de('Ana'))
+        self._accion(accion='mover', camioneta=c2.pk, viajeros=ids)
+        self.assertEqual((self._camioneta_de('Ana'), self._camioneta_de('Beto')), (c2, c2))
+        datos = self._accion(accion='mover', camioneta=self.c1.pk, viajeros=[ids[1]])
+        self.assertEqual((self._camioneta_de('Ana'), self._camioneta_de('Beto')), (c2, self.c1))
+        self.assertEqual({v['nombre']: v['camioneta'] for v in datos['viajeros']}, {'Ana X': c2.pk, 'Beto X': self.c1.pk})
 
     def test_no_mueve_viajeros_de_otro_viaje_ni_a_camionetas_ajenas(self):
-        from .models import Camioneta
         otro = Viaje.objects.create(nombre='Otro', destino='Otro',
                                     fecha_salida=datetime.date(2027, 4, 1), fecha_regreso=datetime.date(2027, 4, 1))
-        ajena = Camioneta.objects.create(viaje=otro, nombre='Ajena')
-        mia = Camioneta.objects.create(viaje=self.viaje, nombre='Mía')
-        res_otro = self._reservar('Zoe', viaje=otro)
-        self._accion(accion='mover', camioneta=mia.pk, viajeros=[res_otro.clientes_reservacion.get().pk])
-        self.assertIsNone(self._camioneta_de('Zoe'))
+        ajena = otro.camionetas.get()
+        self._reservar('Zoe', viaje=otro)
+        self._accion(accion='mover', camioneta=self.c1.pk, viajeros=[ClienteReservacion.objects.get().pk])
+        self.assertEqual(self._camioneta_de('Zoe'), ajena)
         r = self.client.post(self.url, {'accion': 'mover', 'camioneta': ajena.pk, 'viajeros': []})
         self.assertEqual(r.status_code, 400)
 
-    def test_acomodar_automatico_no_separa_reservaciones(self):
-        from .models import Camioneta
-        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1', asientos=3, orden=1)
-        c2 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 2', asientos=3, orden=2)
+    def test_pagina_de_camionetas(self):
         self._reservar('Ana', 'Beto')
-        self._reservar('Caro', 'Dani')   # ya no cabe completa en la 1
-        self._reservar('Eva')            # sí cabe en el lugar que quedó en la 1
-        self._reservar('Fer', estado='cancelada')
-        self._accion(accion='repartir')
-        self.assertEqual([self._camioneta_de(n) for n in ('Ana', 'Beto', 'Caro', 'Dani', 'Eva')], [c1, c1, c2, c2, c1])
-        self.assertIsNone(self._camioneta_de('Fer'))
-
-    def test_pagina_y_aviso_de_sin_asignar(self):
-        from .models import Camioneta
-        self._reservar('Ana', 'Beto')
-        detalle = reverse('viajes:detalle', args=[self.viaje.pk])
-        self.assertNotContains(self.client.get(detalle), 'title="Viajeros sin camioneta asignada"')
-        Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1')
-        r = self.client.get(detalle)
-        self.assertContains(r, reverse('viajes:camionetas', args=[self.viaje.pk]))
-        self.assertContains(r, 'title="Viajeros sin camioneta asignada">2</span>')
+        detalle = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk]))
+        self.assertContains(detalle, reverse('viajes:camionetas', args=[self.viaje.pk]))
+        self.assertNotContains(detalle, 'title="Viajeros sin camioneta asignada"')  # todos van en la 1
         r = self.client.get(reverse('viajes:camionetas', args=[self.viaje.pk]))
         self.assertContains(r, 'Sortable.min.js')
-        self.assertEqual(len(r.context['tablero']['viajeros']), 2)
+        self.assertEqual([v['camioneta'] for v in r.context['tablero']['viajeros']], [self.c1.pk, self.c1.pk])
         self.client.logout()
         self.assertEqual(self.client.post(self.url, {'accion': 'repartir'}).status_code, 302)
 
-    def test_lista_de_viajeros_de_una_camioneta(self):
-        from .models import Camioneta
+    def test_lista_de_viajeros_por_camioneta(self):
         from .lista_viajeros import grupos_de_viajeros
-        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1', operador='Luis', coordinador='Paty')
-        c2 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 2')
+        detalle = reverse('viajes:detalle', args=[self.viaje.pk])
+        # Con una sola camioneta se imprime la lista de todo el viaje, sin elegir
+        self.assertNotContains(self.client.get(detalle), 'id="lv-camioneta"')
+        self.c1.operador, self.c1.coordinador = 'Luis', 'Paty'
+        self.c1.save()
+        c2 = self._otra()
         self._reservar('Ana')
         self._reservar('Beto')
         StaffViaje.objects.create(viaje=self.viaje, puesto='coordinador', nombre='Rosa')
-        ClienteReservacion.objects.filter(cliente__nombre='Ana').update(camioneta=c1)
         ClienteReservacion.objects.filter(cliente__nombre='Beto').update(camioneta=c2)
         nombres = lambda grupos: [f['nombre'] for g in grupos for f in g['filas']]
         # Cada camioneta cierra con su coordinador y operador; el staff general va en la de todo el viaje
-        self.assertEqual(nombres(grupos_de_viajeros(self.viaje, c1)), ['Ana X', 'COORDINADOR(A): Paty', 'OPERADOR: Luis'])
+        self.assertEqual(nombres(grupos_de_viajeros(self.viaje, self.c1)), ['Ana X', 'COORDINADOR(A): Paty', 'OPERADOR: Luis'])
         self.assertEqual(nombres(grupos_de_viajeros(self.viaje, c2)), ['Beto X'])
         self.assertEqual(nombres(grupos_de_viajeros(self.viaje)), ['Ana X', 'Beto X', 'COORDINADOR(A): Rosa'])
-        r = self.client.get(reverse('viajes:lista_viajeros', args=[self.viaje.pk]), {'camioneta': c1.pk})
+        r = self.client.get(reverse('viajes:lista_viajeros', args=[self.viaje.pk]), {'camioneta': self.c1.pk})
         self.assertTrue(r.content.startswith(b'%PDF'))
-        html = self.client.get(reverse('viajes:detalle', args=[self.viaje.pk])).content.decode()
-        # La camioneta 1 es la opción que sale primero; "Todo el viaje" va al final
+        html = self.client.get(detalle).content.decode()
+        # Con dos, la camioneta 1 es la opción que sale primero; "Todo el viaje" va al final
         self.assertLess(html.index('>Camioneta 1 (Luis)</option>'), html.index('>Todo el viaje</option>'))
 
-    def test_cambiar_de_viaje_quita_la_camioneta(self):
-        from .models import Camioneta
-        c1 = Camioneta.objects.create(viaje=self.viaje, nombre='Camioneta 1')
+    def test_cambiar_de_viaje_pasa_a_la_camioneta_del_nuevo(self):
         res = self._reservar('Ana')
-        ClienteReservacion.objects.update(camioneta=c1)
         res.save()
-        self.assertEqual(self._camioneta_de('Ana'), c1)
-        res.viaje = Viaje.objects.create(nombre='Otro', destino='Otro', fecha_salida=datetime.date(2027, 4, 1),
-                                         fecha_regreso=datetime.date(2027, 4, 1))
+        self.assertEqual(self._camioneta_de('Ana'), self.c1)
+        otro = Viaje.objects.create(nombre='Otro', destino='Otro', fecha_salida=datetime.date(2027, 4, 1),
+                                    fecha_regreso=datetime.date(2027, 4, 1))
+        res.viaje = otro
         res.save()
-        self.assertIsNone(self._camioneta_de('Ana'))
+        self.assertEqual(self._camioneta_de('Ana'), otro.camionetas.get())

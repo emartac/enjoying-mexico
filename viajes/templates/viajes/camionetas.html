@@ -37,7 +37,7 @@
   <h4 class="mb-0"><i class="bi bi-bus-front me-2"></i>Camionetas · {{ viaje.nombre }}</h4>
   <div class="d-flex flex-wrap gap-1">
     <button type="button" class="btn btn-primary" id="btn-agregar-camioneta"><i class="bi bi-plus-lg me-1"></i>Agregar camioneta</button>
-    <button type="button" class="btn btn-outline-success" id="btn-repartir" title="Acomoda a los que faltan sin separar reservaciones"><i class="bi bi-magic me-1"></i>Acomodar a los que faltan</button>
+    <button type="button" class="btn btn-outline-success d-none" id="btn-repartir" title="Acomoda a los que faltan sin separar reservaciones"><i class="bi bi-magic me-1"></i>Acomodar a los que faltan</button>
     <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalListaViajeros"><i class="bi bi-printer me-1"></i>Lista de viajeros</button>
     <a href="{% url 'viajes:detalle' viaje.pk %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Volver al viaje</a>
   </div>
@@ -48,7 +48,8 @@
 <div class="tablero" id="tablero" aria-live="polite"></div>
 
 <p class="text-muted small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>
-  Arrastra la <strong>tarjeta de una reservación</strong> para mover a todo el grupo, o a <strong>una persona</strong> para moverla sola.
+  Todos los viajeros entran solos a la <strong>Camioneta 1</strong>. Si el viaje llena otra, usa <strong>Agregar camioneta</strong>
+  y arrastra la <strong>tarjeta de una reservación</strong> para mover a todo el grupo, o a <strong>una persona</strong> para moverla sola.
   Los cambios se guardan al soltar. Con el botón <i class="bi bi-printer"></i> de cada camioneta sacas su lista, con su coordinador y operador al final.</p>
 
 <!-- Modal: agregar o editar camioneta -->
@@ -156,8 +157,9 @@
     estado.viajeros.forEach(v => { totalPorRes[v.reservacion] = (totalPorRes[v.reservacion] || 0) + 1; });
     const sinAsignar = estado.viajeros.filter(v => v.camioneta === null);
 
-    let html = columna('', '<i class="bi bi-person-exclamation"></i>Sin asignar',
-      `${sinAsignar.length} viajero${sinAsignar.length === 1 ? '' : 's'}`, sinAsignar, totalPorRes, 'sin-asignar', '');
+    // "Sin asignar" solo aparece si alguien se quedó fuera (por ejemplo, las camionetas se llenaron)
+    let html = !sinAsignar.length ? '' : columna('', '<i class="bi bi-person-exclamation"></i>Sin asignar',
+      `${sinAsignar.length} viajero${sinAsignar.length === 1 ? '' : 's'} · no caben en las camionetas`, sinAsignar, totalPorRes, 'sin-asignar', '');
     estado.camionetas.forEach(function (c) {
       const suyos = estado.viajeros.filter(v => v.camioneta === c.id);
       let ocupacion = `${suyos.length} viajero${suyos.length === 1 ? '' : 's'}`;
@@ -171,9 +173,9 @@
         .filter(Boolean).join(' · ');
       const operador = staff ? `<div class="mt-1"><i class="bi bi-person-badge me-1"></i>${staff}</div>` : '';
       const acciones = `<span class="acciones">
-        <a class="btn btn-sm btn-outline-primary" href="${URL_LISTA}?camioneta=${c.id}&codigo=${encodeURIComponent(codigoLista())}" target="_blank" rel="noopener" title="Imprimir la lista de ${esc(c.nombre)}" aria-label="Imprimir la lista de ${esc(c.nombre)}"><i class="bi bi-printer"></i></a>
+        <a class="btn btn-sm btn-outline-primary" href="${URL_LISTA}?${estado.camionetas.length > 1 ? `camioneta=${c.id}&` : ''}codigo=${encodeURIComponent(codigoLista())}" target="_blank" rel="noopener" title="Imprimir la lista de ${esc(c.nombre)}" aria-label="Imprimir la lista de ${esc(c.nombre)}"><i class="bi bi-printer"></i></a>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-editar="${c.id}" aria-label="Editar ${esc(c.nombre)}"><i class="bi bi-pencil"></i></button>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-eliminar="${c.id}" aria-label="Eliminar ${esc(c.nombre)}"><i class="bi bi-trash"></i></button></span>`;
+        ${estado.camionetas.length > 1 ? `<button type="button" class="btn btn-sm btn-outline-danger" data-eliminar="${c.id}" aria-label="Eliminar ${esc(c.nombre)}"><i class="bi bi-trash"></i></button>` : ''}</span>`;
       html += columna(c.id, `<i class="bi bi-bus-front"></i>${esc(c.nombre)}`, ocupacion + operador, suyos, totalPorRes, '', acciones);
     });
     if (!estado.camionetas.length) {
@@ -187,7 +189,7 @@
     document.getElementById('tablero-resumen').innerHTML =
       `${total} viajero${total === 1 ? '' : 's'} en ${estado.camionetas.length} camioneta${estado.camionetas.length === 1 ? '' : 's'}` +
       (sinAsignar.length && estado.camionetas.length ? ` · <span class="text-warning-emphasis fw-semibold">${sinAsignar.length} sin asignar</span>` : '');
-    document.getElementById('btn-repartir').disabled = !(sinAsignar.length && estado.camionetas.length);
+    document.getElementById('btn-repartir').classList.toggle('d-none', !(sinAsignar.length && estado.camionetas.length));
 
     const comun = { group: 'tablero', sort: false, animation: 150, fallbackOnBody: true, swapThreshold: .65,
                     delay: 150, delayOnTouchOnly: true, onAdd: soltar };
@@ -256,7 +258,8 @@
     if (editar) abrirModal(estado.camionetas.find(c => String(c.id) === editar.dataset.editar));
     if (eliminar) {
       const c = estado.camionetas.find(c => String(c.id) === eliminar.dataset.eliminar);
-      if (confirm(`¿Eliminar ${c.nombre}? Sus viajeros regresan a «Sin asignar».`)) enviar({ accion: 'eliminar', camioneta: c.id });
+      const otra = estado.camionetas.find(o => o.id !== c.id);
+      if (confirm(`¿Eliminar ${c.nombre}? Sus viajeros pasan a «${otra.nombre}».`)) enviar({ accion: 'eliminar', camioneta: c.id });
     }
   });
   document.getElementById('btn-repartir').addEventListener('click', () => enviar({ accion: 'repartir' }));

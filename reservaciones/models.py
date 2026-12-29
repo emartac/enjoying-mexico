@@ -85,9 +85,15 @@ class Reservacion(models.Model):
             except Exception:
                 pass
         super().save(*args, **kwargs)
-        # Si la reservación cambió de viaje, sus viajeros quedan sin camioneta en el nuevo
-        (ClienteReservacion.objects.filter(reservacion=self, camioneta__isnull=False)
-         .exclude(camioneta__viaje_id=self.viaje_id).update(camioneta=None))
+        # Si la reservación cambió de viaje, sus viajeros pasan a una camioneta del nuevo
+        cambiados = (ClienteReservacion.objects.filter(reservacion=self, camioneta__isnull=False)
+                     .exclude(camioneta__viaje_id=self.viaje_id))
+        if cambiados.exists():
+            from viajes.camionetas import camioneta_para
+            cambiados.update(camioneta=None)
+            for cr in self.clientes_reservacion.filter(camioneta__isnull=True):
+                cr.camioneta = camioneta_para(self)
+                cr.save(update_fields=['camioneta'])
 
     @property
     def noches(self):
@@ -212,6 +218,13 @@ class ClienteReservacion(models.Model):
 
     def __str__(self):
         return f'{self.cliente} en {self.reservacion.codigo}'
+
+    def save(self, *args, **kwargs):
+        # Cada viajero nuevo entra solo a una camioneta del viaje (normalmente la única)
+        if self._state.adding and self.camioneta_id is None:
+            from viajes.camionetas import camioneta_para
+            self.camioneta = camioneta_para(self.reservacion)
+        super().save(*args, **kwargs)
 
 
 def almacenamiento_privado():

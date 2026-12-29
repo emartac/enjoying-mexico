@@ -1,5 +1,6 @@
 {% comment %}
-Ventana para imprimir la lista de viajeros (PDF).
+Ventana para imprimir la lista de viajeros (PDF). Con una sola camioneta (lo normal) sale
+la lista de todo el viaje; con dos o más se elige la de cada camioneta.
 Requiere en el contexto: viaje, lista_codigo.
 {% endcomment %}
 <div class="modal fade" id="modalListaViajeros" tabindex="-1" aria-labelledby="modalListaViajerosLabel" aria-hidden="true">
@@ -14,7 +15,7 @@ Requiere en el contexto: viaje, lista_codigo.
           <label class="form-label" for="lv-codigo">Código del viaje</label>
           <input type="text" class="form-control" id="lv-codigo" name="codigo" value="{{ lista_codigo }}" maxlength="15">
         </div>
-        {% with camionetas=viaje.camionetas.all %}{% if camionetas %}
+        {% with camionetas=viaje.camionetas.all %}{% if camionetas|length > 1 %}
         <div class="mb-3">
           <label class="form-label" for="lv-camioneta">Lista de</label>
           <select class="form-select" id="lv-camioneta" name="camioneta">
