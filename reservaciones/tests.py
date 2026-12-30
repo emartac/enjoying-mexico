@@ -557,3 +557,19 @@ class QRPaseAbordajeTests(TestCase):
         self.assertTrue(pdf.startswith(b'%PDF'))
         self.assertEqual({c.args[0] for c in qr.call_args_list},
                          {'https://www.enjoyingmexico.org/terminos.html'})
+
+    def test_nombre_del_viaje_sin_la_fecha(self):
+        from .utils import nombre_sin_fecha
+        casos = {
+            'Mariposas Monarca Los Azufres 09 ENE': 'Mariposas Monarca Los Azufres',
+            'Huasteca Potosina 25 al 27 de dic': 'Huasteca Potosina',
+            'Zacatecas 30 de mayo al 1 de junio': 'Zacatecas',
+            'Grutas - 5-7 Abril 2027': 'Grutas',
+            'Cascadas Tres Marías': 'Cascadas Tres Marías',
+            'Pueblo Mágico 4 Mares': 'Pueblo Mágico 4 Mares',
+            'Ruta 66': 'Ruta 66',
+            '09 ENE': '09 ENE',
+        }
+        for nombre, esperado in casos.items():
+            with self.subTest(nombre=nombre):
+                self.assertEqual(nombre_sin_fecha(nombre), esperado)

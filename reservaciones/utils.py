@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from fpdf import FPDF
@@ -186,6 +187,21 @@ def texto_rango_fechas(viaje):
     return f'{_fecha_larga(ini)} AL {_fecha_larga(fin)}'
 
 
+_MES = (r'(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?'
+        r'|ago(?:sto)?|sept?(?:iembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b\.?')
+_FECHA_AL_FINAL = re.compile(
+    rf'[\s,\-–]*\d{{1,2}}(?:\s*(?:de\s+)?{_MES})?(?:\s*(?:al|a|-|–|y)\s*\d{{1,2}})?'
+    rf'\s*(?:de\s+)?{_MES}(?:\s*(?:de\s+|del\s+)?\d{{4}})?\s*$',
+    re.IGNORECASE)
+
+
+def nombre_sin_fecha(nombre):
+    """Quita la fecha escrita al final del nombre del viaje ('Monarcas 09 ENE' → 'Monarcas'):
+    en el pase la fecha ya va en la cinta rosa."""
+    limpio = _FECHA_AL_FINAL.sub('', nombre).strip()
+    return limpio or nombre
+
+
 def _hora(h):
     return h.strftime('%I:%M %p').lstrip('0') if h else ''
 
@@ -246,7 +262,7 @@ class PDFPaseAbordaje(FPDF):
 
         # Título en letra tipo pincel con sombra; se achica si no cabe y,
         # si aun así es muy largo, se parte en dos líneas
-        titulo = viaje.nombre
+        titulo = nombre_sin_fecha(viaje.nombre)
         disponible = ANCHO_PASE - 12
         tam = 30
         self.set_font('Kaushan', '', tam)
@@ -312,7 +328,7 @@ class PDFPaseAbordaje(FPDF):
         self.set_font('PoppinsSemi', '', 12.5)
         self.set_text_color(*AZUL_TEXTO)
         self.set_xy(6, ALTO_FOTO + 6)
-        self.multi_cell(ANCHO_PASE - 12, 6, viaje.nombre.upper(), align='C')
+        self.multi_cell(ANCHO_PASE - 12, 6, nombre_sin_fecha(viaje.nombre).upper(), align='C')
         y = self.get_y() + 3
         self.cinta_fecha(texto_rango_fechas(viaje), y)
         y += 14
@@ -332,19 +348,17 @@ class PDFPaseAbordaje(FPDF):
         fin2 = self.dato(col2, y, ancho2, 'Código viajero', codigo_viajero(cr))
         y = max(fin1, fin2) + 6
 
-        # Fecha y abordaje
+        # Reservación y abordaje (la fecha ya va en la cinta rosa)
         if len(puntos) == 1:
             p = puntos[0]
-            fin1 = self.dato(col1, y, ancho1, 'Fecha de salida', _fecha_larga(viaje.fecha_salida))
+            fin1 = self.dato(col1, y, ancho1, 'Reservación', res.codigo)
             fin2 = self.dato(col2, y, ancho2, 'Inicio de registro', _hora(p.hora_abordaje))
             y = max(fin1, fin2) + 6
             fin1 = self.dato(col1, y, ancho1, 'Punto de abordaje', p.punto.upper())
             fin2 = self.dato(col2, y, ancho2, 'Salida', _hora(p.hora_salida))
             y = max(fin1, fin2) + 6
         else:
-            fin1 = self.dato(col1, y, ancho1, 'Fecha de salida', _fecha_larga(viaje.fecha_salida))
-            fin2 = self.dato(col2, y, ancho2, 'Reservación', res.codigo)
-            y = max(fin1, fin2) + 6
+            y = self.dato(col1, y, ancho1, 'Reservación', res.codigo) + 6
             self.set_font('PoppinsSemi', '', 8.5)
             self.set_text_color(*ROSA_MARCA)
             self.set_xy(col1, y)
