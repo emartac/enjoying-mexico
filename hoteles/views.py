@@ -8,6 +8,13 @@ from .models import TipoHabitacion, Habitacion
 from .forms import TipoHabitacionForm, HabitacionForm
 
 
+def _usos(*conteos):
+    """Une en una frase lo que impide borrar algo: 'lo usan 5 habitaciones y tiene precio en 3 viajes'.
+    Cada conteo es (cantidad, texto en singular, texto en plural); los que valen 0 se omiten."""
+    partes = [(singular if n == 1 else plural).format(n) for n, singular, plural in conteos if n]
+    return ' y '.join(partes)
+
+
 class TipoHabitacionListView(LoginRequiredMixin, ListView):
     model = TipoHabitacion
     template_name = 'hoteles/tipos_lista.html'
@@ -58,12 +65,24 @@ class TipoHabitacionDeleteView(LoginRequiredMixin, DeleteView):
         return ctx
 
     def form_valid(self, form):
-        try:
-            messages.success(self.request, f'Tipo "{self.object.nombre}" eliminado.')
-            return super().form_valid(form)
-        except ProtectedError:
-            messages.error(self.request, f'No se puede eliminar "{self.object.nombre}": tiene habitaciones asociadas.')
+        from viajes.models import ViajeHabitacionPrecio
+        tipo = self.object
+        usos = _usos(
+            (tipo.habitacion_set.count(), 'lo usa {} habitación', 'lo usan {} habitaciones'),
+            (ViajeHabitacionPrecio.objects.filter(tipo_habitacion=tipo).values('viaje').distinct().count(),
+             'tiene precio en {} viaje', 'tiene precio en {} viajes'),
+        )
+        if usos:
+            messages.error(self.request, f'No se puede eliminar "{tipo.nombre}": {usos}. '
+                                         'Cambia esas habitaciones a otro tipo y quita su precio en esos viajes primero.')
             return redirect('hoteles:tipos_lista')
+        try:
+            respuesta = super().form_valid(form)
+        except ProtectedError:
+            messages.error(self.request, f'No se puede eliminar "{tipo.nombre}": todavía se está usando.')
+            return redirect('hoteles:tipos_lista')
+        messages.success(self.request, f'Tipo "{tipo.nombre}" eliminado.')
+        return respuesta
 
 
 class HabitacionListView(LoginRequiredMixin, ListView):
@@ -152,9 +171,19 @@ class HabitacionDeleteView(LoginRequiredMixin, DeleteView):
         return ctx
 
     def form_valid(self, form):
-        try:
-            messages.success(self.request, f'Habitación {self.object.numero} eliminada.')
-            return super().form_valid(form)
-        except ProtectedError:
-            messages.error(self.request, f'No se puede eliminar la habitación {self.object.numero}: tiene reservaciones asociadas.')
+        hab = self.object
+        usos = _usos(
+            (hab.reservaciones.count(), 'tiene {} reservación', 'tiene {} reservaciones'),
+            (hab.viaje_habitaciones.count(), 'está agregada a {} viaje', 'está agregada a {} viajes'),
+        )
+        if usos:
+            messages.error(self.request, f'No se puede eliminar la habitación {hab.numero}: {usos}. '
+                                         'Si ya no la usarás, márcala como no disponible.')
             return redirect('hoteles:habitaciones_lista')
+        try:
+            respuesta = super().form_valid(form)
+        except ProtectedError:
+            messages.error(self.request, f'No se puede eliminar la habitación {hab.numero}: todavía se está usando.')
+            return redirect('hoteles:habitaciones_lista')
+        messages.success(self.request, f'Habitación {hab.numero} eliminada.')
+        return respuesta
