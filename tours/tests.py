@@ -891,7 +891,7 @@ class BuscadorDeToursTests(TestCase):
         crear_tour('Atlixco', [HOY + datetime.timedelta(days=9)])
         resp = self.client.get(reverse('tours:index'))
         self.assertContains(resp, 'id="buscador-tours"')
-        self.assertNotContains(resp, 'data-filtro="mes"')
+        self.assertNotContains(resp, 'aria-label="Filtrar por mes"')  # los botones de mes
 
 
 class PalabrasClaveEnElEditorTests(EditorDeTourBase):
