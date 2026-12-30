@@ -14,6 +14,7 @@
         <tr>
           <th>Nombre</th>
           <th>Capacidad</th>
+          <th>Camas</th>
           <th>Descripción</th>
           <th></th>
         </tr>
@@ -23,6 +24,7 @@
         <tr>
           <td class="fw-semibold">{{ tipo.nombre }}</td>
           <td>{{ tipo.capacidad }} persona(s)</td>
+          <td>{% if tipo.camas %}{{ tipo.camas }}{% else %}<span class="badge bg-warning text-dark">Falta capturar</span>{% endif %}</td>
           <td class="text-muted">{{ tipo.descripcion|default:"—" }}</td>
           <td class="text-end">
             <a href="{% url 'hoteles:tipos_editar' tipo.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
@@ -30,7 +32,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="4" class="text-center text-muted py-4">No hay tipos de habitación registrados.</td></tr>
+        <tr><td colspan="5" class="text-center text-muted py-4">No hay tipos de habitación registrados.</td></tr>
         {% endfor %}
       </tbody>
     </table>

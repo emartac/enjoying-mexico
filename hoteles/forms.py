@@ -7,7 +7,7 @@ from .models import TipoHabitacion, Habitacion
 class TipoHabitacionForm(forms.ModelForm):
     class Meta:
         model = TipoHabitacion
-        fields = ['nombre', 'capacidad', 'descripcion']
+        fields = ['nombre', 'capacidad', 'camas', 'descripcion']
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }
@@ -20,6 +20,7 @@ class TipoHabitacionForm(forms.ModelForm):
                 Column('nombre', css_class='col-md-8'),
                 Column('capacidad', css_class='col-md-4'),
             ),
+            'camas',
             'descripcion',
             ButtonHolder(Submit('submit', 'Guardar tipo', css_class='btn btn-primary')),
         )
@@ -28,7 +29,7 @@ class TipoHabitacionForm(forms.ModelForm):
 class HabitacionForm(forms.ModelForm):
     class Meta:
         model = Habitacion
-        fields = ['nombre_hotel', 'tipo', 'numero', 'num_camas', 'tamano_cama', 'descripcion', 'disponible']
+        fields = ['nombre_hotel', 'tipo', 'numero', 'descripcion', 'disponible']
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 2}),
         }
@@ -42,10 +43,8 @@ class HabitacionForm(forms.ModelForm):
                 Column('tipo', css_class='col-md-6'),
             ),
             Row(
-                Column('numero', css_class='col-md-3'),
-                Column('num_camas', css_class='col-md-3'),
-                Column('tamano_cama', css_class='col-md-3'),
-                Column('disponible', css_class='col-md-3 d-flex align-items-center pt-3'),
+                Column('numero', css_class='col-md-6'),
+                Column('disponible', css_class='col-md-6 d-flex align-items-center pt-3'),
             ),
             'descripcion',
             ButtonHolder(Submit('submit', 'Guardar habitación', css_class='btn btn-primary')),

@@ -31,22 +31,14 @@
               <label class="form-label small mb-1" for="nh-numero">Número *</label>
               <input type="text" class="form-control form-control-sm" id="nh-numero">
             </div>
-            <div class="col-8">
+            <div class="col-12">
               <label class="form-label small mb-1" for="nh-tipo">Tipo *</label>
               <select class="form-select form-select-sm" id="nh-tipo">
                 <option value="">— Selecciona —</option>
                 {% for t in nh_tipos %}
-                <option value="{{ t.pk }}">{{ t.nombre }} (hasta {{ t.capacidad }} persona{{ t.capacidad|pluralize:"s" }})</option>
+                <option value="{{ t.pk }}">{{ t }}</option>
                 {% endfor %}
               </select>
-            </div>
-            <div class="col-4">
-              <label class="form-label small mb-1" for="nh-camas">Camas</label>
-              <input type="number" class="form-control form-control-sm" id="nh-camas" value="1" min="1">
-            </div>
-            <div class="col-8">
-              <label class="form-label small mb-1" for="nh-tamano">Tamaño de cama</label>
-              <select class="form-select form-select-sm" id="nh-tamano"><option value="">—</option><option value="individual">Individual</option><option value="matrimonial">Matrimonial</option><option value="queen">Queen</option><option value="king">King</option></select>
             </div>
           </div>
         </div>

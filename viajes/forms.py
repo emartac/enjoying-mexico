@@ -168,7 +168,7 @@ class ViajeHabitacionForm(forms.ModelForm):
             ya_asignadas = viaje.viaje_habitaciones.exclude(pk=self.instance.pk).values_list('habitacion_id', flat=True)
             qs = qs.exclude(pk__in=ya_asignadas)
         self.fields['habitacion'].queryset = qs
-        self.fields['habitacion'].label_from_instance = lambda h: f'{h.nombre_hotel} — Hab. {h.numero} ({h.tipo.nombre}, {h.num_camas} cama(s))'
+        self.fields['habitacion'].label_from_instance = lambda h: f'{h.nombre_hotel} — Hab. {h.numero} ({h.tipo.nombre}, {h.descripcion_camas})'
         self.helper = FormHelper()
         self.helper.layout = Layout(
             'habitacion',

@@ -45,7 +45,7 @@
           <td>{{ hab.nombre_hotel }}</td>
           <td>{{ hab.numero }}</td>
           <td>{{ hab.tipo.nombre }}</td>
-          <td>{{ hab.num_camas }}</td>
+          <td>{{ hab.descripcion_camas }}</td>
           <td>{% if hab.disponible %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-warning text-dark">No</span>{% endif %}</td>
           <td class="text-end">
             <a href="{% url 'hoteles:habitaciones_editar' hab.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
@@ -76,7 +76,7 @@
           <td>{{ hab.nombre_hotel }}</td>
           <td>{{ hab.numero }}</td>
           <td>{{ hab.tipo.nombre }}</td>
-          <td>{{ hab.num_camas }}</td>
+          <td>{{ hab.descripcion_camas }}</td>
           <td>{% if hab.disponible %}<span class="badge bg-success">Sí</span>{% else %}<span class="badge bg-warning text-dark">No</span>{% endif %}</td>
           <td class="text-end">
             <a href="{% url 'hoteles:habitaciones_editar' hab.pk %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>

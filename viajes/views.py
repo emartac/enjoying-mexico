@@ -334,10 +334,6 @@ def viaje_habitacion_agregar_ajax(request, pk):
         nombre_hotel = request.POST.get('nombre_hotel', '').strip()
         tipo_id      = request.POST.get('tipo', '').strip()
         numero       = request.POST.get('numero', '').strip()
-        num_camas    = request.POST.get('num_camas', '1').strip()
-        tamano_cama  = request.POST.get('tamano_cama', '').strip()
-        if tamano_cama not in dict(Habitacion.TAMANOS_CAMA):
-            tamano_cama = ''
         if not nombre_hotel: errors['nombre_hotel'] = 'Escribe el nombre del hotel.'
         if not tipo_id:      errors['tipo']         = 'Elige el tipo de habitación.'
         if not numero:       errors['numero']       = 'Escribe el número de habitación.'
@@ -374,11 +370,8 @@ def viaje_habitacion_agregar_ajax(request, pk):
     # 3. Guardar todo junto
     with transaction.atomic():
         if hab is None:
-            hab = Habitacion.objects.create(
-                nombre_hotel=nombre_hotel, tipo=tipo, numero=numero,
-                num_camas=int(num_camas) if num_camas.isdigit() else 1,
-                tamano_cama=tamano_cama,
-            )
+            # Las camas salen del tipo de habitación
+            hab = Habitacion.objects.create(nombre_hotel=nombre_hotel, tipo=tipo, numero=numero)
         ViajeHabitacion.objects.create(viaje=viaje, habitacion=hab)
         if not precio_existente and precio_tipo is not None:
             precio_existente = ViajeHabitacionPrecio.objects.create(

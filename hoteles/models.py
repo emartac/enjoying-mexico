@@ -5,6 +5,10 @@ from django.core.validators import MinValueValidator
 class TipoHabitacion(models.Model):
     nombre = models.CharField('Nombre', max_length=50)
     capacidad = models.IntegerField('Capacidad máxima (personas)', validators=[MinValueValidator(1)])
+    camas = models.CharField(
+        'Camas', max_length=100, blank=True,
+        help_text='Así aparece en pases y confirmaciones. Ej.: 1 cama matrimonial, '
+                  '2 camas individuales, 1 matrimonial + 1 individual.')
     descripcion = models.TextField('Descripción', blank=True)
 
     class Meta:
@@ -13,7 +17,8 @@ class TipoHabitacion(models.Model):
         ordering = ['capacidad', 'nombre']
 
     def __str__(self):
-        return f'{self.nombre} (hasta {self.capacidad} persona{"s" if self.capacidad > 1 else ""})'
+        texto = f'{self.nombre} (hasta {self.capacidad} persona{"s" if self.capacidad > 1 else ""})'
+        return f'{texto} · {self.camas}' if self.camas else texto
 
 
 class Habitacion(models.Model):
@@ -42,7 +47,10 @@ class Habitacion(models.Model):
 
     @property
     def descripcion_camas(self):
-        """Ej. '1 cama matrimonial', '2 camas individuales', '1 cama'."""
+        """Las camas del tipo de habitación (ej. '1 matrimonial + 1 individual').
+        Si el tipo aún no las tiene, las que se capturaban antes en la habitación."""
+        if self.tipo.camas:
+            return self.tipo.camas
         n = self.num_camas
         texto = f'{n} cama' + ('s' if n != 1 else '')
         if self.tamano_cama:

@@ -4,11 +4,11 @@ from .models import TipoHabitacion, Habitacion
 
 @admin.register(TipoHabitacion)
 class TipoHabitacionAdmin(admin.ModelAdmin):
-    list_display = ['nombre', 'capacidad', 'descripcion']
+    list_display = ['nombre', 'capacidad', 'camas', 'descripcion']
 
 
 @admin.register(Habitacion)
 class HabitacionAdmin(admin.ModelAdmin):
-    list_display = ['numero', 'nombre_hotel', 'tipo', 'num_camas', 'disponible']
+    list_display = ['numero', 'nombre_hotel', 'tipo', 'disponible']
     list_filter = ['tipo', 'disponible']
     search_fields = ['numero', 'nombre_hotel']

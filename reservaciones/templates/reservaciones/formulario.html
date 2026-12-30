@@ -401,8 +401,6 @@
         params.nombre_hotel = document.getElementById('nh-hotel').value.trim();
         params.numero = document.getElementById('nh-numero').value.trim();
         params.tipo = selTipo.value;
-        params.num_camas = document.getElementById('nh-camas').value;
-        params.tamano_cama = document.getElementById('nh-tamano').value;
       } else {
         params.habitacion_id = selExist ? selExist.value : '';
       }
@@ -439,7 +437,7 @@
         const aviso = document.getElementById('id_habitacion_helptext');
         if (aviso) aviso.remove();
         if (selExist) { const o = selExist.querySelector('option[value="' + h.id + '"]'); if (o) o.remove(); }
-        ['nh-hotel', 'nh-numero', 'nh-tamano', 'nh-precio-normal', 'nh-precio-frecuente'].forEach(id => document.getElementById(id).value = '');
+        ['nh-hotel', 'nh-numero', 'nh-precio-normal', 'nh-precio-frecuente'].forEach(id => document.getElementById(id).value = '');
         selTipo.value = '';
         if (selExist) selExist.value = '';
         revisarPrecio();

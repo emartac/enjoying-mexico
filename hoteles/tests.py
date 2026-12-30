@@ -57,3 +57,40 @@ class EliminarEnUsoTests(TestCase):
         r = self.client.post(reverse('hoteles:habitaciones_eliminar', args=[self.hab.pk]))
         self.assertFalse(Habitacion.objects.filter(pk=self.hab.pk).exists())
         self.assertEqual(self._avisos(r), [('success', 'Habitación 101 eliminada.')])
+
+
+class CamasDelTipoTests(TestCase):
+    """Las camas se capturan una vez en el tipo; la habitación solo pide hotel, tipo y número."""
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('admin', password='x'))
+        self.mixta = TipoHabitacion.objects.create(nombre='Doble Mixta', capacidad=3,
+                                                   camas='1 matrimonial + 1 individual')
+
+    def test_la_habitacion_toma_las_camas_del_tipo(self):
+        hab = Habitacion.objects.create(nombre_hotel='Hacienda', tipo=self.mixta, numero='7')
+        self.assertEqual(hab.descripcion_camas, '1 matrimonial + 1 individual')
+        self.assertEqual(str(self.mixta), 'Doble Mixta (hasta 3 personas) · 1 matrimonial + 1 individual')
+
+    def test_sin_camas_en_el_tipo_usa_las_de_la_habitacion(self):
+        tipo = TipoHabitacion.objects.create(nombre='Doble', capacidad=4)
+        hab = Habitacion.objects.create(nombre_hotel='Hacienda', tipo=tipo, numero='8',
+                                        num_camas=2, tamano_cama='matrimonial')
+        self.assertEqual(hab.descripcion_camas, '2 camas matrimoniales')
+        r = self.client.get(reverse('hoteles:tipos_lista'))
+        self.assertContains(r, 'Falta capturar')
+
+    def test_formulario_de_habitacion_sin_camas(self):
+        r = self.client.get(reverse('hoteles:habitaciones_crear'))
+        self.assertNotContains(r, 'name="num_camas"')
+        self.assertNotContains(r, 'name="tamano_cama"')
+        r = self.client.post(reverse('hoteles:habitaciones_crear'), {
+            'nombre_hotel': 'Hacienda', 'tipo': self.mixta.pk, 'numero': '9', 'disponible': 'on'})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Habitacion.objects.get(numero='9').descripcion_camas, '1 matrimonial + 1 individual')
+
+    def test_el_tipo_captura_sus_camas(self):
+        r = self.client.post(reverse('hoteles:tipos_crear'), {
+            'nombre': 'King', 'capacidad': '2', 'camas': '1 cama King Size', 'descripcion': ''})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(TipoHabitacion.objects.get(nombre='King').camas, '1 cama King Size')
