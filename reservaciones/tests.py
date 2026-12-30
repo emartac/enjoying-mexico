@@ -544,3 +544,16 @@ class CambiarHabitacionTests(TestCase):
         r = self._editar(self.doble, self.clientes)
         self.assertContains(r, 'solo tiene 2 lugar(es) libre(s)')
         self.assertEqual(self.res.clientes.count(), 2)
+
+
+class QRPaseAbordajeTests(TestCase):
+    def test_qr_lleva_a_terminos_y_condiciones(self):
+        from unittest import mock
+        from . import utils
+        viaje = crear_viaje(D(2027, 3, 1), D(2027, 3, 3))
+        res = reservar(viaje, Cliente.objects.create(nombre='Ana', apellido='Pérez'))
+        with mock.patch.object(utils, '_qr_png', wraps=utils._qr_png) as qr:
+            pdf = utils.generar_pase_abordaje(res, res.clientes_reservacion.get())
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        self.assertEqual({c.args[0] for c in qr.call_args_list},
+                         {'https://www.enjoyingmexico.org/terminos.html'})

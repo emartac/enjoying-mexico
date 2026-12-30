@@ -168,6 +168,7 @@ GRIS = (120, 120, 120)
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
          'septiembre', 'octubre', 'noviembre', 'diciembre']
 ANCHO_PASE = 110          # mm
+URL_TERMINOS = 'https://www.enjoyingmexico.org/terminos.html'
 ALTO_FOTO = 58            # mm
 
 
@@ -386,17 +387,18 @@ class PDFPaseAbordaje(FPDF):
             alojamiento = 'VIAJE DE UN DÍA\n(SIN HOSPEDAJE)'
         y_qr = y
         fin1 = self.dato(col1, y, 58, 'Tipo de alojamiento', alojamiento, tam_valor=9)
+        # QR a los términos y condiciones, con su leyenda debajo
         tam_qr = 30
-        contenido_qr = (
-            'Enjoying México - Pase de abordaje\n'
-            f'Viajero: {cr.cliente}\n'
-            f'Código: {codigo_viajero(cr)}\n'
-            f'Reservación: {res.codigo}\n'
-            f'Viaje: {viaje.nombre}\n'
-            f'Salida: {viaje.fecha_salida:%d/%m/%Y}'
-        )
-        self.image(_qr_png(contenido_qr), x=ANCHO_PASE - 8 - tam_qr, y=y_qr - 1, w=tam_qr, h=tam_qr)
-        y = max(fin1, y_qr + tam_qr) + 6
+        x_qr = ANCHO_PASE - 8 - tam_qr
+        self.image(_qr_png(URL_TERMINOS), x=x_qr, y=y_qr - 1, w=tam_qr, h=tam_qr)
+        self.set_font('PoppinsSemi', '', 6.5)
+        self.set_text_color(*ROSA_MARCA)
+        self.set_xy(x_qr - 3, y_qr + tam_qr)
+        self.multi_cell(tam_qr + 6, 3.2, 'ESCANEA PARA VER LOS\nTÉRMINOS Y CONDICIONES', align='C')
+        fin_qr = self.get_y()
+        # En el celular también se puede tocar
+        self.link(x_qr - 3, y_qr - 1, tam_qr + 6, fin_qr - y_qr + 1, URL_TERMINOS)
+        y = max(fin1, fin_qr) + 6
 
         # Barra de términos
         self.set_fill_color(*ROSA_MARCA)
@@ -405,7 +407,7 @@ class PDFPaseAbordaje(FPDF):
         self.set_text_color(255, 255, 255)
         self.set_char_spacing(1.2)
         self.set_xy(0, y + 1.5)
-        self.cell(ANCHO_PASE, 5, 'www.enjoyingmexico.org/terminos', align='C')
+        self.cell(ANCHO_PASE, 5, 'www.enjoyingmexico.org/terminos', align='C', link=URL_TERMINOS)
         self.set_char_spacing(0)
         y += 13
 
